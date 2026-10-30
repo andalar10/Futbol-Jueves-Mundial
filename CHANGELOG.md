@@ -5,6 +5,41 @@ Cada entrada describe qué puede hacer ahora el usuario que no podía antes.
 
 ## [Sin publicar]
 
+### Cambiado (2026-10-30)
+- **Ficha de partido del Historial reordenada en secciones**: foto, convocatoria,
+  resultado y goles, incidencias y alineaciones/sustituciones. La foto de la
+  alineación se muestra **una sola vez** (las versiones creadas por sustitución
+  comparten foto y ya no la repiten); cada versión es un desplegable, con la
+  vigente abierta y las sustituidas cerradas. Al guardar cualquier cosa, el
+  partido que estabas editando se queda desplegado.
+- **Resultado y goles en una sola pantalla de edición**: marcador, goles,
+  tarjetas y minutos se editan juntos, agrupados por equipo (azul/rojo), con un
+  cuadre en vivo "goles de los jugadores / marcador" por equipo (✓ si cuadra,
+  ⚠ con los que faltan o sobran). Los goles se suben y bajan con botones +/−
+  en la propia fila de cada jugador. También se ve el cuadre en la ficha cerrada.
+- **Los goles/tarjetas/minutos van al jugador correcto**: las estadísticas de
+  un partido ahora se asocian al jugador de la BBDD (`jugador_id`), no a su
+  nombre suelto. Antes, dos jugadores con el mismo nombre (dos "Manu") se
+  fundían en una sola fila y los goles acababan en el que no tocaba. Ahora
+  salen separados, con su alias. Las estadísticas generales (goleadores,
+  tarjetas, partidos jugados, victorias) también agrupan por jugador real.
+- **Vista Jugadores**: cada jugador es desplegable y muestra en qué partidos
+  ha estado (fecha, equipo, resultado, goles). Permite **unificar** dos
+  entradas que son la misma persona, **crear otro con el mismo nombre y un
+  alias** cuando son dos personas, y **reasignar cada partido** al jugador que
+  toca con un desplegable. Marca con "¿repetido?" los nombres iguales o
+  parecidos y tiene buscador y filtro "solo posibles duplicados".
+
+### Añadido (2026-10-30)
+- **Campo "Incidencias" del partido** (texto libre, columna
+  `partidos.incidencias`): se edita desde la ficha del partido y, si está
+  rellenado, aparece también en la página del libro (PDF) y en el JSON
+  exportado/importado. Un partido con incidencias muestra un badge ⚠️.
+
+### Corregido (2026-10-30)
+- Al eliminar una versión de alineación ya no se borra del almacenamiento la
+  foto si otra versión (p. ej. la creada por una sustitución) la sigue usando.
+
 ### Añadido
 - **BBDD de jugadores con nombre + alias** (nueva pestaña "👥 Jugadores"):
   permite tener varios jugadores con el mismo nombre (p. ej. dos "Manu") y
@@ -102,7 +137,10 @@ deben aparecer, cada una definida una sola vez):
 `jugadoresUnicosPartido`, `estadisticasEfectivasPartido`,
 `pintarEstadisticasPartido`, `renderHistorial`, `renderStats`,
 `renderStatsJugadores`, `renderStatsGolesTarjetas`, `eliminarVersion`,
-`eliminarDia`, `generarLibroPDF`.
+`eliminarDia`, `generarLibroPDF`, `pintarResultadoYGoles`, `pintarIncidencias`,
+`entrarModoEdicionStats`, `guardarEstadisticasPartido`, `calcularCuadre`,
+`renderJugadoresBBDD`, `aparicionesPorJugador`, `reasignarJugadorEnPartido`,
+`unificarJugadores`, `etiquetaDeAparicion`.
 
 Ejemplo rápido:
 
