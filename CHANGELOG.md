@@ -5,6 +5,17 @@ Cada entrada describe qué puede hacer ahora el usuario que no podía antes.
 
 ## [Sin publicar]
 
+### Añadido (2026-12-08)
+- **La app se puede instalar como aplicación (PWA)**: desde el móvil o el
+  ordenador aparece la opción de "Instalar" / "Añadir a pantalla de inicio" y
+  queda con su propio icono (campo con porterías azul/roja y balón), se abre a
+  pantalla completa sin barra del navegador y con el nombre "Fútbol Jueves".
+  La app carga más rápido y, si no hay conexión, abre la última pantalla
+  guardada (los datos siguen viniendo siempre de Supabase, así que sin
+  conexión no se puede consultar ni guardar nada). Cuando se publica una
+  versión nueva, se recibe sola al abrir la app con conexión.
+  Ficheros nuevos: `manifest.webmanifest`, `sw.js` e `icons/`.
+
 ### Cambiado (2026-10-30)
 - **Ficha de partido del Historial reordenada en secciones**: foto, convocatoria,
   resultado y goles, incidencias y alineaciones/sustituciones. La foto de la
@@ -152,3 +163,11 @@ done
 
 Cada una debe salir con recuento `1`. Un `0` significa que se perdió esa
 función; un número mayor que `1` significa que quedó duplicada.
+
+### Comprobación PWA
+
+Además de las funciones, deben seguir existiendo en la raíz del repositorio
+`manifest.webmanifest`, `sw.js` y `icons/` (3 iconos PNG + `apple-touch-icon.png`
++ `favicon-32.png`), y `index.html` debe seguir enlazando el manifest y
+registrando `sw.js`. Al cambiar los ficheros que cachea el service worker,
+subir el número de `CACHE` en `sw.js` (`fjm-shell-vN`).
