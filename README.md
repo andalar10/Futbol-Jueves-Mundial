@@ -17,7 +17,7 @@ Cada fila de `fjm_alineaciones` contiene los dos equipos; una sustitución crea 
 
 ## Quién puede qué
 
-Ver, cualquiera. Modificar, solo las cuentas de `fjm_editores`. Para añadir un editor, que entre una vez en la app con su cuenta y después, en el SQL Editor:
+Ver, cualquiera con el enlace (oculta a buscadores). Modificar, solo las cuentas de `fjm_editores` y **solo si han entrado con Google**. Para añadir un editor, que entre una vez en la app con su cuenta y después, en el SQL Editor:
 
 `insert into public.fjm_editores select id from auth.users where email = 'su@correo';`
 

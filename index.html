@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Fútbol Jueves Mundial</title>
 <meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<script>
+  // Dirección antigua (GitHub Pages): lleva siempre a la definitiva
+  if(location.hostname.endsWith('.github.io')) location.replace('https://futbol-jueves-mundial.vercel.app/');
+</script>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://fxgjzfpasyxwiegmiwzb.supabase.co; connect-src 'self' https://fxgjzfpasyxwiegmiwzb.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="theme-color" content="#0f1418">
 <meta name="description" content="Convocatorias, alineaciones y estadísticas de la pachanga de los jueves.">
@@ -332,7 +337,6 @@
   body:not(.es-editor) .solo-editor{display:none !important;}
   #dlg-acceso{background:var(--surface); color:var(--text); border:1px solid var(--borde-control); border-radius:var(--radius); padding:var(--e5); width:min(24rem, calc(100vw - 2rem));}
   #dlg-acceso::backdrop{background:#000b;}
-  #dlg-acceso .o{text-align:center;}
   #dlg-acceso .ghost{width:100%; text-align:center; margin-top:var(--e2);}
   #acceso-msg{color:var(--peligro); font-size:var(--t-s); min-height:1.25rem; margin:var(--e3) 0 0;}
 
@@ -514,19 +518,11 @@
 </main>
 
 <dialog id="dlg-acceso" aria-labelledby="dlg-titulo">
-  <form id="form-acceso">
-    <h3 id="dlg-titulo" class="titulo-bloque">Entrar como editor</h3>
-    <p class="nota">Para ver los partidos no hace falta entrar. Usa la misma cuenta que en tus otras apps.</p>
-    <button class="secondary" type="button" id="acceso-google">Entrar con Google</button>
-    <p class="nota o">o con contraseña</p>
-    <label for="acceso-email">Correo</label>
-    <input type="email" id="acceso-email" autocomplete="username" required>
-    <label for="acceso-clave">Contraseña</label>
-    <input type="password" id="acceso-clave" autocomplete="current-password" required>
-    <p id="acceso-msg" role="alert"></p>
-    <button class="primary" type="submit" id="acceso-entrar">Entrar</button>
-    <button class="ghost" type="button" id="acceso-cancelar">Cancelar</button>
-  </form>
+  <h3 id="dlg-titulo" class="titulo-bloque">Entrar como editor</h3>
+  <p class="nota">Para ver los partidos no hace falta entrar. Para editar, usa la cuenta de Google autorizada.</p>
+  <button class="primary" type="button" id="acceso-google">Entrar con Google</button>
+  <p id="acceso-msg" role="alert"></p>
+  <button class="ghost" type="button" id="acceso-cancelar">Cancelar</button>
 </dialog>
 
 <div class="toast" id="toast" role="status"></div>
@@ -557,8 +553,8 @@ function supabaseListo(){
 }
 
 /* ---------- Acceso de editores ----------
-   Ver es libre; modificar exige sesión de Supabase Auth Y estar en la tabla
-   `fjm_editores`. Quien lo hace cumplir son las políticas RLS (supabase/migrations):
+   Ver es libre; modificar exige haber entrado con Google Y estar en la tabla
+   `fjm_editores` (función fjm_es_editor). Quien lo hace cumplir son las políticas RLS (supabase/migrations):
    lo de aquí solo muestra u oculta botones. */
 let esEditor = false;
 
@@ -578,11 +574,11 @@ async function comprobarEditor(sesion){
   btn.textContent = sesion ? 'Salir' : 'Editar';
   btn.dataset.sesion = sesion ? '1' : '';
   if(!sesion){ aplicarModo(false); return; }
-  const { data, error } = await supabaseClient.from('fjm_editores').select('user_id').eq('user_id', sesion.user.id);
+  const { data, error } = await supabaseClient.rpc('fjm_es_editor');
   if(error) console.error(error);
-  const ok = !error && !!data && data.length > 0;
+  const ok = !error && data === true;
   aplicarModo(ok);
-  if(!ok) toast('Esta cuenta no tiene permiso para editar');
+  if(!ok) toast(error ? 'No se ha podido comprobar el permiso para editar' : 'Esta sesión no tiene permiso para editar. Sal y entra con la cuenta de Google autorizada');
 }
 
 document.getElementById('btn-acceso').addEventListener('click', async (e)=>{
@@ -600,31 +596,6 @@ document.getElementById('acceso-cancelar').addEventListener('click', ()=> docume
 document.getElementById('acceso-google').addEventListener('click', async ()=>{
   const { error } = await supabaseClient.auth.signInWithOAuth({provider: 'google', options: {redirectTo: location.origin + location.pathname}});
   if(error){ console.error(error); document.getElementById('acceso-msg').textContent = 'No se ha podido abrir Google. Inténtalo más tarde.'; }
-});
-
-document.getElementById('form-acceso').addEventListener('submit', async (e)=>{
-  e.preventDefault();
-  const msg = document.getElementById('acceso-msg');
-  const btn = document.getElementById('acceso-entrar');
-  const clave = document.getElementById('acceso-clave');
-  msg.textContent = '';
-  btn.disabled = true;
-  try{
-    const { error } = await supabaseClient.auth.signInWithPassword({
-      email: document.getElementById('acceso-email').value.trim(),
-      password: clave.value
-    });
-    if(error){
-      // Mensajes genéricos a propósito: no se dice si el correo existe
-      msg.textContent = error.status === 429 ? 'Demasiados intentos. Espera unos minutos.'
-        : (error.status === 400 ? 'Correo o contraseña incorrectos.' : 'No se ha podido entrar. Inténtalo más tarde.');
-      return;
-    }
-    document.getElementById('dlg-acceso').close();
-  } finally {
-    clave.value = '';
-    btn.disabled = false;
-  }
 });
 
 // El setTimeout evita consultar la BBDD dentro del propio aviso de Supabase (se bloquearía)
@@ -1577,7 +1548,7 @@ function crearFilaJugador(ei, ji, jugador){
 }
 
 function escapeHtml(s){
-  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
 /* ---------- Detección de cambios respecto a versión anterior ---------- */
@@ -1787,7 +1758,7 @@ function renderHistorial(){
     const {golesAzul: gA, golesRojo: gR} = p.resultado;
     const dato = (ok, texto) => `<span class="badge ${ok?'ok':'off'}">${texto}</span>`;
     card.innerHTML = `
-      <button type="button" class="p-head" aria-expanded="false" aria-controls="cuerpo-${p.id}">
+      <button type="button" class="p-head" aria-expanded="false" aria-controls="cuerpo-${escapeHtml(p.id)}">
         <span class="fecha">${fechaFmt}</span>
         <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>
         ${tieneResultado
@@ -1798,7 +1769,7 @@ function renderHistorial(){
           <span class="badges">${dato(tieneTexto,'texto')}${dato(tieneImagen,'foto')}${dato(tieneJugadores,'jugadores')}${dato(tieneResultado,'resultado')}<span>${nVersiones} ${nVersiones===1?'versión':'versiones'}</span></span>
         </span>
       </button>
-      <div class="p-body" id="cuerpo-${p.id}"></div>`;
+      <div class="p-body" id="cuerpo-${escapeHtml(p.id)}"></div>`;
     const head = card.querySelector('.p-head');
     const body = card.querySelector('.p-body');
     const abrir = (si)=>{
@@ -3658,6 +3629,38 @@ document.getElementById('btn-export').addEventListener('click', ()=>{
   URL.revokeObjectURL(url);
 });
 
+const CARPETA_FOTOS = SUPABASE_URL + '/storage/v1/object/public/fjm-alineaciones/';
+// Las copias antiguas apuntan al almacén anterior: se traducen al actual
+function urlFotoPropia(url){
+  return String(url).replace(/^https:\/\/[^/]+\/storage\/v1\/object\/public\/(fjm-)?alineaciones\//, CARPETA_FOTOS);
+}
+// Mismos límites que la base de datos (supabase/migrations/002_fjm_seguridad.sql)
+function validarImportacion(lista){
+  const exigir = (ok, que) => { if(!ok) throw new Error('Importación no válida: ' + que); };
+  const vacio = (v) => v === null || v === undefined;
+  const texto = (v, max) => vacio(v) || (typeof v === 'string' && v.length <= max);
+  const nombre = (v) => typeof v === 'string' && v.trim() !== '' && v.length <= 80;
+  const entero = (v, max) => vacio(v) || (Number.isInteger(v) && v >= 0 && v <= max);
+  const listaDe = (v) => vacio(v) || Array.isArray(v);
+  exigir(Array.isArray(lista) && lista.length <= 1000, 'formato');
+  lista.forEach(p => {
+    exigir(p && /^\d{4}-\d{2}-\d{2}$/.test(p.fecha) && !isNaN(Date.parse(p.fecha)), 'fecha');
+    const en = ' en ' + p.fecha;
+    exigir(texto(p.convocatoria?.texto, 5000) && texto(p.incidencias, 5000), 'texto' + en);
+    exigir(entero(p.resultado?.golesAzul, 99) && entero(p.resultado?.golesRojo, 99), 'resultado' + en);
+    ['azul','rojo'].forEach(eq => exigir(!p.colores?.[eq] || Object.hasOwn(CAMISETAS, p.colores[eq]), 'color' + en));
+    exigir(listaDe(p.alineaciones) && listaDe(p.estadisticas), 'formato' + en);
+    (p.alineaciones || []).forEach(a => {
+      exigir(a && Number.isInteger(a.version) && a.version >= 1 && a.version <= 999, 'versión' + en);
+      exigir(!a.id || a.id === `${p.fecha}-v${a.version}`, 'identificador' + en);
+      exigir(!a.imagen_url || urlFotoPropia(a.imagen_url).startsWith(CARPETA_FOTOS), 'foto' + en);
+      exigir(listaDe(a.jugadores) && listaDe(a.cambios_respecto_anterior), 'formato' + en);
+      (a.jugadores || []).forEach(j => exigir(j && nombre(j.nombre) && texto(j.posicion, 20) && texto(j.equipo, 20), 'jugador' + en));
+      (a.cambios_respecto_anterior || []).forEach(c => exigir(c && nombre(c.jugador_baja) && texto(c.jugador_entra, 80), 'sustitución' + en));
+    });
+    (p.estadisticas || []).forEach(e => exigir(e && nombre(e.jugador) && entero(e.minutosJugados, 200) && entero(e.goles, 99), 'estadísticas' + en));
+  });
+}
 document.getElementById('btn-import').addEventListener('click', ()=> document.getElementById('f-import').click());
 document.getElementById('f-import').addEventListener('change', async (e)=>{
   const file = e.target.files[0];
@@ -3667,7 +3670,7 @@ document.getElementById('f-import').addEventListener('change', async (e)=>{
   try{
     const texto = await file.text();
     const importados = JSON.parse(texto);
-    if(!Array.isArray(importados)) throw new Error('Formato inválido');
+    validarImportacion(importados); // todo o nada: no se escribe si algo no cuadra
 
     btnImport.disabled = true;
     btnImport.textContent = `Importando 0/${importados.length}...`;
@@ -3699,7 +3702,7 @@ document.getElementById('f-import').addEventListener('change', async (e)=>{
           valida: !!a.valida,
           fecha_mensaje: a.fecha_mensaje || new Date().toISOString(),
           imagen_path: a.imagen_path || null,
-          ...(a.imagen_url ? {imagen_url: a.imagen_url.replace(/^https:\/\/[^/]+\/storage\/v1\/object\/public\/(fjm-)?alineaciones\//, SUPABASE_URL + '/storage/v1/object/public/fjm-alineaciones/')} : {})
+          ...(a.imagen_url ? {imagen_url: urlFotoPropia(a.imagen_url)} : {})
         }, { onConflict: 'id' }));
 
         // idempotente: si se reimporta el mismo fichero, no se duplican jugadores/cambios
@@ -3734,7 +3737,7 @@ document.getElementById('f-import').addEventListener('change', async (e)=>{
     toast(`Importados ${importados.length} partidos`);
     renderHistorial();
   }catch(err){
-    toast('Error al importar el JSON');
+    toast(/^Importación no válida/.test(err.message) ? 'Error: ' + err.message : 'Error al importar el JSON');
     console.error(err);
   } finally {
     btnImport.disabled = false;

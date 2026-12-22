@@ -5,6 +5,18 @@ Cada entrada describe qué puede hacer ahora el usuario que no podía antes.
 
 ## [Sin publicar]
 
+### Seguridad (2026-12-22)
+- **Editar solo con Google**: desaparece la entrada con contraseña y la base de
+  datos rechaza las sesiones que no vengan de Google.
+- **Oculta a buscadores**: quien tiene el enlace lo ve todo, pero se pide a Google
+  y al resto que no la muestren.
+- **La dirección antigua** de GitHub Pages lleva a la de Vercel.
+- **Importar JSON** revisa el fichero entero antes de escribir y dice qué falla.
+- La base de datos limita textos, goles, minutos y colores.
+
+**Comprobar para detectar regresiones:** `fjm_es_editor`, `validarImportacion`,
+`urlFotoPropia`, `noindex`, `github.io`.
+
 ### Libro en PDF (2026-12-22): rediseño completo
 - **Portada** con las fechas de inicio y fin, el número de partidos y de goles.
 - **Índice** de resultados con la página de cada partido (se puede pulsar).

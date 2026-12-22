@@ -3,7 +3,7 @@
 // de Supabase (otro origen), así que NO se cachean aquí: solo el "cascarón" de la app.
 // Estrategia: HTML en red primero (así nunca se queda una versión vieja si hay conexión)
 // y, si no hay red, la última copia guardada. Iconos y manifest: caché primero.
-const CACHE = 'fjm-shell-v5';
+const CACHE = 'fjm-shell-v6';
 const SHELL = [
   './',
   'index.html',
@@ -39,8 +39,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          const copia = res.clone();
-          caches.open(CACHE).then((c) => c.put('index.html', copia));
+          if (res.ok) { const copia = res.clone(); caches.open(CACHE).then((c) => c.put('index.html', copia)); }
           return res;
         })
         .catch(() => caches.match('index.html').then((r) => r || caches.match('./')))
