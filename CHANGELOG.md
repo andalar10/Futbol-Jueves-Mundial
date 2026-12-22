@@ -5,6 +5,31 @@ Cada entrada describe qué puede hacer ahora el usuario que no podía antes.
 
 ## [Sin publicar]
 
+### Rediseño (2026-12-22): crónica deportiva y todas las pantallas
+- **Historial**: cada partido muestra fecha y marcador en grande; la frase de la
+  convocatoria se lee al abrirlo. Lo que falta por rellenar (texto, foto...) solo
+  lo ven los editores.
+- **Apuntar goles**: botones de al menos 44 px, tarjetas más claras y una barra
+  siempre visible con el cuadre de goles y Guardar.
+- **Estadísticas**: puestos con empates, líder destacado y los 10 primeros a la
+  vista, con botón para ver el resto.
+- **Tablet, ordenador y TV**: 2 o 3 columnas, menú lateral en pantallas anchas y
+  letra más grande con márgenes en TV. La app instalada ya puede girarse.
+- **Teclado y mando**: se puede abrir un partido, subir la foto y elegir jugador
+  sin ratón. Las flechas mueven el foco, que ahora se ve muy claro.
+- Se puede ampliar con los dedos (antes estaba bloqueado).
+- Exportar e Importar JSON pasan al final del Historial, en "Copia de los datos".
+
+### Corregido (2026-12-22)
+- Si fallaba la conexión, el Historial decía "Todavía no hay partidos guardados".
+  Ahora avisa del fallo y ofrece Reintentar. También se ve cuándo está cargando.
+- Los avisos de error duran más y se distinguen por el color.
+- Erratas "versiónes" y "sustituciónes".
+
+**Comprobar para detectar regresiones:** `pintarEstadisticasPartido`,
+`dibujarParrafoConEmoji`, `crearEditorSustituciones`, `entrarModoEdicionStats`,
+`pintarErrorCarga`, `pintarRanking`, `generarLibroPDF`.
+
 ### Cambiado (2026-12-22): mismo sistema que el resto de apps
 - La app usa la base de datos común `andalar-projects` (tablas `fjm_`) y la misma
   cuenta que Compra, LALIGA o Alevín D. Alojada en Vercel (`vercel.json`):
