@@ -7,7 +7,9 @@ Cada entrada describe qué puede hacer ahora el usuario que no podía antes.
 
 ### Cambiado (2026-12-22): mismo sistema que el resto de apps
 - La app usa la base de datos común `andalar-projects` (tablas `fjm_`) y la misma
-  cuenta que Compra, LALIGA o Alevín D. Alojada en Vercel (`vercel.json`).
+  cuenta que Compra, LALIGA o Alevín D. Alojada en Vercel (`vercel.json`):
+  https://futbol-jueves-mundial.vercel.app
+- **Icono nuevo**: jugadores levantando la copa sobre césped.
 - **Entrar con Google**, además de correo y contraseña.
 - Al importar un JSON exportado de la web antigua, los enlaces de las fotos se
   pasan solos al almacén nuevo.
