@@ -5,6 +5,24 @@ Cada entrada describe qué puede hacer ahora el usuario que no podía antes.
 
 ## [Sin publicar]
 
+### Libro en PDF (2026-12-22): rediseño completo
+- **Portada** con las fechas de inicio y fin, el número de partidos y de goles.
+- **Índice** de resultados con la página de cada partido (se puede pulsar).
+- **Autores de los goles** en cada partido, un punto por gol, y las tarjetas. Si
+  falta algún autor por apuntar, se indica.
+- Cada página toma el **color de la camiseta que ganó** (los dos si hubo empate) y
+  se alternan tres composiciones para que no sea monótono.
+- **Páginas finales**: goleadores, récords, más partidos, más victorias, una hoja
+  de firmas (si hace falta para que las páginas sean pares) y contraportada.
+- Salen los cambios de todas las versiones, no solo los de la última.
+- La convocatoria respeta los saltos de línea y se ajusta para no salirse.
+- Avisa si alguna foto no se pudo cargar.
+- Tipografías propias en `vendor/fuentes-libro/` (licencia OFL).
+
+**Comprobar para detectar regresiones:** `datosPartidoLibro`, `resumenLibro`,
+`paginaPartidoBanda`, `paginaPartidoColumna`, `paginaPortada`, `paginasIndice`,
+`paginasNumeros`.
+
 ### Rediseño (2026-12-22): crónica deportiva y todas las pantallas
 - **Historial**: cada partido muestra fecha y marcador en grande; la frase de la
   convocatoria se lee al abrirlo. Lo que falta por rellenar (texto, foto...) solo
