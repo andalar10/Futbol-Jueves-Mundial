@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Fútbol Jueves Mundial</title>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://fxgjzfpasyxwiegmiwzb.supabase.co; connect-src 'self' https://fxgjzfpasyxwiegmiwzb.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="theme-color" content="#10151a">
 <meta name="description" content="Convocatorias, alineaciones y estadísticas de la pachanga de los jueves.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -304,6 +306,15 @@
     background:var(--pitch); color:#08160c; padding:10px 18px; border-radius:30px;
     font-weight:600; font-size:13.5px; z-index:50; opacity:0; pointer-events:none; transition:opacity .25s, transform .25s;
   }
+  /* Lo que solo sirve para modificar datos se oculta a quien no ha entrado como
+     editor. Es comodidad visual: quien lo impide de verdad es la base de datos. */
+  body:not(.es-editor) .solo-editor{display:none !important;}
+  #btn-acceso{position:absolute; top:8px; right:14px; background:var(--surface-2); color:var(--text); border:1px solid var(--line); border-radius:20px; padding:5px 12px; font-size:12px; font-weight:600; cursor:pointer;}
+  #dlg-acceso{background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:var(--radius); padding:20px; width:min(360px, calc(100vw - 32px));}
+  #dlg-acceso::backdrop{background:#000a;}
+  #dlg-acceso h3{margin:0 0 6px;}
+  #dlg-acceso input{width:100%; background:var(--surface-2); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:11px; font-size:16px;}
+  #acceso-msg{color:#e08787; font-size:13px; min-height:18px; margin:10px 0 0;}
   .toast.show{opacity:1; transform:translateX(-50%) translateY(-6px);}
 </style>
 </head>
@@ -314,13 +325,14 @@
     <div class="stripe"></div>
     <h1>Fútbol Jueves Mundial</h1>
     <p>Convocatorias, alineaciones y bajas del grupo</p>
+    <button type="button" id="btn-acceso">🔒 Editar</button>
   </div>
 </header>
 
 <main>
 
   <!-- VISTA: NUEVO PARTIDO -->
-  <section id="view-nuevo" class="view active">
+  <section id="view-nuevo" class="view solo-editor">
     <div class="card">
       <label>Fecha del partido</label>
       <input type="date" id="f-fecha">
@@ -355,10 +367,10 @@
   </section>
 
   <!-- VISTA: HISTORIAL -->
-  <section id="view-historial" class="view">
+  <section id="view-historial" class="view active">
     <div class="toolbar" style="margin-bottom:8px;">
       <button class="secondary" id="btn-export">⬇ Exportar JSON</button>
-      <button class="secondary" id="btn-import">⬆ Importar JSON</button>
+      <button class="secondary solo-editor" id="btn-import">⬆ Importar JSON</button>
       <input type="file" id="f-import" accept="application/json" style="display:none;">
     </div>
     <button class="secondary" id="btn-generar-libro" style="margin-bottom:14px;">📖 Generar libro (PDF)</button>
@@ -370,8 +382,8 @@
   <section id="view-jugadores" class="view">
     <div class="card">
       <h3 style="margin-top:0; font-size:14px; color:var(--text-dim);">Base de datos de jugadores</h3>
-      <p style="font-size:12.5px; color:var(--text-dim); margin:0 0 12px;">Abre un jugador para ver en qué partidos ha estado. Si dos entradas son la misma persona, <b>unifícalas</b>; si un mismo nombre son dos personas, dales un <b>alias</b> distinto (defensa, delantero...) y asigna cada partido al jugador que toca.</p>
-      <div class="jug-row" id="jug-nuevo-row">
+      <p class="solo-editor" style="font-size:12.5px; color:var(--text-dim); margin:0 0 12px;">Abre un jugador para ver en qué partidos ha estado. Si dos entradas son la misma persona, <b>unifícalas</b>; si un mismo nombre son dos personas, dales un <b>alias</b> distinto (defensa, delantero...) y asigna cada partido al jugador que toca.</p>
+      <div class="jug-row solo-editor" id="jug-nuevo-row">
         <input type="text" id="jug-nuevo-nombre" placeholder="Nombre (como sale en la foto)">
         <input type="text" id="jug-nuevo-alias" placeholder="Alias (opcional)">
         <button type="button" id="jug-nuevo-btn">+ Añadir</button>
@@ -415,26 +427,43 @@
 </main>
 
 <nav class="tabs">
-  <button class="tab-btn active" data-view="nuevo"><span class="ic">➕</span>Nuevo</button>
-  <button class="tab-btn" data-view="historial"><span class="ic">📋</span>Historial</button>
+  <button class="tab-btn solo-editor" data-view="nuevo"><span class="ic">➕</span>Nuevo</button>
+  <button class="tab-btn active" data-view="historial"><span class="ic">📋</span>Historial</button>
   <button class="tab-btn" data-view="jugadores"><span class="ic">👥</span>Jugadores</button>
   <button class="tab-btn" data-view="stats"><span class="ic">📊</span>Estadísticas</button>
 </nav>
 
+<dialog id="dlg-acceso">
+  <form id="form-acceso">
+    <h3>Entrar como editor</h3>
+    <p style="font-size:12.5px; color:var(--text-dim); margin:0 0 6px;">Para ver los partidos no hace falta entrar. Usa la misma cuenta que en tus otras apps.</p>
+    <button class="secondary" type="button" id="acceso-google" style="margin:10px 0 4px;">Entrar con Google</button>
+    <p style="text-align:center; font-size:12px; color:var(--text-dim); margin:8px 0 0;">o con contraseña</p>
+    <label for="acceso-email">Correo</label>
+    <input type="email" id="acceso-email" autocomplete="username" required>
+    <label for="acceso-clave">Contraseña</label>
+    <input type="password" id="acceso-clave" autocomplete="current-password" required>
+    <p id="acceso-msg" role="alert"></p>
+    <button class="primary" type="submit" id="acceso-entrar">Entrar</button>
+    <button class="ghost" type="button" id="acceso-cancelar">Cancelar</button>
+  </form>
+</dialog>
+
 <div class="toast" id="toast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="vendor/supabase-2.121.0.js"></script>
+<script src="vendor/jspdf-4.2.1.umd.min.js"></script>
 <script>
 /* ---------- Conexión a Supabase ---------- */
-const SUPABASE_URL = 'https://qqmxxpbwvfalynltnpun.supabase.co';
+const SUPABASE_URL = 'https://fxgjzfpasyxwiegmiwzb.supabase.co';
 // Clave "anon"/publishable: está pensada para ir en el cliente, no es secreta.
-// El acceso real lo controlan las políticas RLS del proyecto.
-const SUPABASE_ANON_KEY = 'sb_publishable_EunJ0PMxSQMuScN5W5OXGA_1-MCKn__';
+// El acceso real lo controlan las políticas RLS del proyecto (andalar-projects,
+// compartido con el resto de apps: aquí todo lleva el prefijo fjm_).
+const SUPABASE_ANON_KEY = 'sb_publishable_xR-MTLBo-EU6l7h54jyPYQ_LqmdN71A';
 let supabaseClient = null;
 try{
   if(!window.supabase) throw new Error('La librería de Supabase no se cargó (¿sin conexión a internet?)');
-  supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {auth: {flowType: 'pkce'}});
 }catch(err){
   console.error('No se pudo inicializar Supabase:', err);
 }
@@ -446,6 +475,82 @@ function supabaseListo(){
   }
   return true;
 }
+
+/* ---------- Acceso de editores ----------
+   Ver es libre; modificar exige sesión de Supabase Auth Y estar en la tabla
+   `fjm_editores`. Quien lo hace cumplir son las políticas RLS (supabase/migrations):
+   lo de aquí solo muestra u oculta botones. */
+let esEditor = false;
+
+function aplicarModo(editor){
+  const cambia = editor !== esEditor;
+  esEditor = editor;
+  document.body.classList.toggle('es-editor', editor);
+  if(!cambia) return;
+  if(!editor && document.getElementById('view-nuevo').classList.contains('active')){
+    document.querySelector('.tab-btn[data-view="historial"]').click();
+  }
+  if(document.getElementById('view-jugadores').classList.contains('active')) renderJugadoresBBDD();
+}
+
+async function comprobarEditor(sesion){
+  const btn = document.getElementById('btn-acceso');
+  btn.textContent = sesion ? 'Salir' : '🔒 Editar';
+  btn.dataset.sesion = sesion ? '1' : '';
+  if(!sesion){ aplicarModo(false); return; }
+  const { data, error } = await supabaseClient.from('fjm_editores').select('user_id').eq('user_id', sesion.user.id);
+  if(error) console.error(error);
+  const ok = !error && !!data && data.length > 0;
+  aplicarModo(ok);
+  if(!ok) toast('Esta cuenta no tiene permiso para editar');
+}
+
+document.getElementById('btn-acceso').addEventListener('click', async (e)=>{
+  if(!supabaseListo()) return;
+  if(e.currentTarget.dataset.sesion){
+    await supabaseClient.auth.signOut({scope: 'local'});
+    toast('Sesión cerrada');
+    return;
+  }
+  document.getElementById('acceso-msg').textContent = '';
+  document.getElementById('dlg-acceso').showModal();
+});
+document.getElementById('acceso-cancelar').addEventListener('click', ()=> document.getElementById('dlg-acceso').close());
+
+document.getElementById('acceso-google').addEventListener('click', async ()=>{
+  const { error } = await supabaseClient.auth.signInWithOAuth({provider: 'google', options: {redirectTo: location.origin + location.pathname}});
+  if(error){ console.error(error); document.getElementById('acceso-msg').textContent = 'No se ha podido abrir Google. Inténtalo más tarde.'; }
+});
+
+document.getElementById('form-acceso').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const msg = document.getElementById('acceso-msg');
+  const btn = document.getElementById('acceso-entrar');
+  const clave = document.getElementById('acceso-clave');
+  msg.textContent = '';
+  btn.disabled = true;
+  try{
+    const { error } = await supabaseClient.auth.signInWithPassword({
+      email: document.getElementById('acceso-email').value.trim(),
+      password: clave.value
+    });
+    if(error){
+      // Mensajes genéricos a propósito: no se dice si el correo existe
+      msg.textContent = error.status === 429 ? 'Demasiados intentos. Espera unos minutos.'
+        : (error.status === 400 ? 'Correo o contraseña incorrectos.' : 'No se ha podido entrar. Inténtalo más tarde.');
+      return;
+    }
+    document.getElementById('dlg-acceso').close();
+  } finally {
+    clave.value = '';
+    btn.disabled = false;
+  }
+});
+
+// El setTimeout evita consultar la BBDD dentro del propio aviso de Supabase (se bloquearía)
+if(supabaseClient) supabaseClient.auth.onAuthStateChange((evento, sesion)=>{
+  if(evento !== 'TOKEN_REFRESHED') setTimeout(()=> comprobarEditor(sesion), 0);
+});
 
 /* ---------- Colores de camiseta ----------
    En la BBDD los dos equipos se llaman SIEMPRE 'azul' y 'rojo' (son las claves
@@ -545,8 +650,8 @@ let cambiosPropuestos = []; // para el diff antes de guardar
 async function cargarDesdeSupabase(){
   if(!supabaseListo()) return;
   const { data, error } = await supabaseClient
-    .from('partidos')
-    .select('*, alineaciones(*, jugadores_alineacion(*), cambios(*)), estadisticas_partido_jugador(*)')
+    .from('fjm_partidos')
+    .select('*, alineaciones:fjm_alineaciones(*, jugadores_alineacion:fjm_jugadores_alineacion(*), cambios:fjm_cambios(*)), estadisticas_partido_jugador:fjm_estadisticas_partido_jugador(*)')
     .order('fecha', { ascending: false });
   if(error){
     console.error(error);
@@ -595,7 +700,7 @@ let jugadoresCatalogo = []; // [{id, nombre_display}], cache en memoria
 
 async function cargarJugadoresCatalogo(){
   if(!supabaseClient) return;
-  const { data, error } = await supabaseClient.from('jugadores').select('*').order('nombre_display');
+  const { data, error } = await supabaseClient.from('fjm_jugadores').select('*').order('nombre_display');
   if(error){ console.error(error); return; }
   jugadoresCatalogo = data || [];
 }
@@ -673,7 +778,7 @@ async function asegurarJugadorExiste(nombreCrudo){
   const existente = buscarJugadorExacto(nombre);
   if(existente) return existente;
   if(!supabaseClient) return {id:null, nombre_display:nombre};
-  const { data, error } = await supabaseClient.from('jugadores')
+  const { data, error } = await supabaseClient.from('fjm_jugadores')
     .insert({nombre_display: nombre})
     .select()
     .single();
@@ -810,18 +915,18 @@ async function reasignarJugadorEnPartido(p, origen, destino){
   }
   const ids = alineacionesAfectadas.map(a => a.id);
   if(ids.length){
-    const { error } = await supabaseClient.from('jugadores_alineacion')
+    const { error } = await supabaseClient.from('fjm_jugadores_alineacion')
       .update({jugador_id: destino.id, nombre: destino.nombre_display})
       .in('alineacion_id', ids).eq('jugador_id', origen.id);
     if(error){ console.error(error); return 'Error actualizando las alineaciones.'; }
     if(origen.nombre_display.trim() !== destino.nombre_display.trim()){
       // las sustituciones guardan el nombre como texto: se mantiene coherente
-      await supabaseClient.from('cambios').update({jugador_baja: destino.nombre_display}).in('alineacion_id', ids).eq('jugador_baja', origen.nombre_display);
-      await supabaseClient.from('cambios').update({jugador_entra: destino.nombre_display}).in('alineacion_id', ids).eq('jugador_entra', origen.nombre_display);
+      await supabaseClient.from('fjm_cambios').update({jugador_baja: destino.nombre_display}).in('alineacion_id', ids).eq('jugador_baja', origen.nombre_display);
+      await supabaseClient.from('fjm_cambios').update({jugador_entra: destino.nombre_display}).in('alineacion_id', ids).eq('jugador_entra', origen.nombre_display);
     }
   }
   if(estOrigen){
-    const { error } = await supabaseClient.from('estadisticas_partido_jugador')
+    const { error } = await supabaseClient.from('fjm_estadisticas_partido_jugador')
       .update({jugador_id: destino.id, jugador: destino.nombre_display})
       .eq('partido_id', p.id).eq('jugador_id', origen.id);
     if(error){ console.error(error); return 'Error actualizando las estadísticas.'; }
@@ -842,7 +947,7 @@ async function unificarJugadores(origen, destino, apariciones){
     const err = await reasignarJugadorEnPartido(p, origen, destino);
     if(err){ alert(err + '\n\nLa unificación se ha detenido; los partidos ya movidos se quedan con el jugador de destino.'); await refrescarVistaJugadores(); return; }
   }
-  const { error } = await supabaseClient.from('jugadores').delete().eq('id', origen.id);
+  const { error } = await supabaseClient.from('fjm_jugadores').delete().eq('id', origen.id);
   if(error){ console.error(error); toast('Partidos movidos, pero no se pudo borrar el jugador sobrante'); }
   else toast('Jugadores unificados ✅');
   jugAbiertos.delete(origen.id);
@@ -892,7 +997,7 @@ function renderJugadoresBBDD(){
 
     // --- Datos básicos
     const edit = document.createElement('div');
-    edit.className = 'edit-line';
+    edit.className = 'edit-line solo-editor';
     const inNombre = document.createElement('input');
     inNombre.type = 'text'; inNombre.value = j.nombre_display; inNombre.placeholder = 'Nombre';
     const inAlias = document.createElement('input');
@@ -909,7 +1014,7 @@ function renderJugadoresBBDD(){
       const alias = inAlias.value.trim();
       if(!nombre){ toast('El nombre no puede estar vacío'); return; }
       btnGuardar.disabled = true;
-      const { error } = await supabaseClient.from('jugadores')
+      const { error } = await supabaseClient.from('fjm_jugadores')
         .update({nombre_display: nombre, alias: alias || null, activo: chk.checked}).eq('id', j.id);
       btnGuardar.disabled = false;
       if(error){ console.error(error); toast(error.code === '23505' ? 'Ya existe un jugador con ese nombre y alias' : 'Error guardando el jugador'); return; }
@@ -922,7 +1027,7 @@ function renderJugadoresBBDD(){
     btnBorrar.disabled = misApar.length > 0;
     btnBorrar.addEventListener('click', async ()=>{
       if(!confirm(`¿Borrar a ${etiquetaJugador(j)} de la BBDD?`)) return;
-      const { error } = await supabaseClient.from('jugadores').delete().eq('id', j.id);
+      const { error } = await supabaseClient.from('fjm_jugadores').delete().eq('id', j.id);
       if(error){ console.error(error); toast('No se pudo borrar'); return; }
       await refrescarVistaJugadores();
     });
@@ -934,7 +1039,7 @@ function renderJugadoresBBDD(){
       .sort((a,b)=> (parecidos.includes(b) - parecidos.includes(a)) || a.nombre_display.localeCompare(b.nombre_display));
     if(otros.length){
       const uni = document.createElement('div');
-      uni.className = 'edit-line';
+      uni.className = 'edit-line solo-editor';
       const lbl = document.createElement('span');
       lbl.style.cssText = 'font-size:12px; color:var(--text-dim); align-self:center;';
       lbl.textContent = 'Es la misma persona que:';
@@ -954,7 +1059,7 @@ function renderJugadoresBBDD(){
 
     // --- Separar: crear un homónimo con alias
     const sep = document.createElement('div');
-    sep.className = 'edit-line';
+    sep.className = 'edit-line solo-editor';
     const inAliasNuevo = document.createElement('input');
     inAliasNuevo.type = 'text'; inAliasNuevo.placeholder = `Alias de otro "${j.nombre_display}" distinto`;
     const btnSep = document.createElement('button');
@@ -962,7 +1067,7 @@ function renderJugadoresBBDD(){
     btnSep.addEventListener('click', async ()=>{
       const alias = inAliasNuevo.value.trim();
       if(!alias){ toast('Escribe el alias que lo distingue'); return; }
-      const { data, error } = await supabaseClient.from('jugadores').insert({nombre_display: j.nombre_display, alias}).select().single();
+      const { data, error } = await supabaseClient.from('fjm_jugadores').insert({nombre_display: j.nombre_display, alias}).select().single();
       if(error){ console.error(error); toast(error.code === '23505' ? 'Ya existe un jugador con ese nombre y alias' : 'Error creando el jugador'); return; }
       toast(`Creado ${etiquetaJugador(data)} ✅ Ahora asigna a cada partido el que toca`);
       jugAbiertos.add(j.id);
@@ -975,7 +1080,7 @@ function renderJugadoresBBDD(){
     const tit = document.createElement('div');
     tit.className = 'sec-titulo';
     tit.style.marginTop = '12px';
-    tit.textContent = `Partidos (${misApar.length}) — elige a quién corresponde cada uno`;
+    tit.textContent = `Partidos (${misApar.length})` + (esEditor ? ' — elige a quién corresponde cada uno' : '');
     cuerpo.appendChild(tit);
     if(misApar.length === 0){
       const v = document.createElement('div');
@@ -991,6 +1096,7 @@ function renderJugadoresBBDD(){
       r.innerHTML = `<span class="fecha">${fechaCorta(p.fecha)}</span>${puntoCamiseta(camisetaDe(p, d.equipo))}
         <span class="res">${escapeHtml(textoResultadoParaEquipo(p, d.equipo))}${d.goles ? ` · ⚽ ${d.goles}` : ''}${d.esBaja ? ' · baja' : ''}</span>`;
       const sel = document.createElement('select');
+      sel.className = 'solo-editor';
       sel.title = 'Jugador de la BBDD al que corresponde este partido';
       sel.innerHTML = opcionesAsignar.map(x => `<option value="${x.id}" ${x.id === j.id ? 'selected' : ''}>${escapeHtml(etiquetaJugador(x))}</option>`).join('');
       sel.addEventListener('change', async ()=>{
@@ -1021,7 +1127,7 @@ document.getElementById('jug-nuevo-btn').addEventListener('click', async ()=>{
   const nombre = inN.value.trim();
   const alias = inA.value.trim();
   if(!nombre){ toast('Escribe el nombre'); return; }
-  const { error } = await supabaseClient.from('jugadores').insert({nombre_display: nombre, alias: alias || null});
+  const { error } = await supabaseClient.from('fjm_jugadores').insert({nombre_display: nombre, alias: alias || null});
   if(error){ console.error(error); toast(error.code === '23505' ? 'Ya existe un jugador con ese nombre y alias' : 'Error creando el jugador'); return; }
   inN.value = ''; inA.value = '';
   toast('Jugador añadido ✅');
@@ -1160,9 +1266,9 @@ fInput.addEventListener('change', async (e)=>{
     const fecha = document.getElementById('f-fecha').value || 'sin-fecha';
     const ruta = `${fecha}/${Date.now()}.jpg`;
     if(!supabaseListo()) throw new Error('Sin conexión a Supabase');
-    const { error: errSubida } = await supabaseClient.storage.from('alineaciones').upload(ruta, blob, {contentType:'image/jpeg', upsert:true});
+    const { error: errSubida } = await supabaseClient.storage.from('fjm-alineaciones').upload(ruta, blob, {contentType:'image/jpeg', upsert:true});
     if(errSubida) throw errSubida;
-    const { data: urlData } = supabaseClient.storage.from('alineaciones').getPublicUrl(ruta);
+    const { data: urlData } = supabaseClient.storage.from('fjm-alineaciones').getPublicUrl(ruta);
     imagenUrlPendiente = urlData.publicUrl;
     await extraerAlineacion({image_url: imagenUrlPendiente});
   }catch(err){
@@ -1199,7 +1305,7 @@ function comprimirImagenBlob(file, maxWidth, calidad){
 
 async function llamarExtraccion(payload){
   if(!supabaseListo()) throw new Error('Sin conexión a Supabase');
-  const { data, error } = await supabaseClient.functions.invoke('extraer-alineacion', { body: payload });
+  const { data, error } = await supabaseClient.functions.invoke('fjm-extraer-alineacion', { body: payload });
   if(error) throw error;
   if(data && data.error) throw new Error(data.error);
   const textBlock = (data.content || []).find(b => b.type === 'text');
@@ -1459,7 +1565,7 @@ document.getElementById('btn-guardar').addEventListener('click', async ()=>{
   const golesRojo = valGolesRojo !== '' ? parseInt(valGolesRojo, 10) : (partidoExistente ? partidoExistente.resultado.golesRojo : null);
 
   const colores = coloresDeEquipos(extraccionActual);
-  const { error: errPartido } = await supabaseClient.from('partidos').upsert({
+  const { error: errPartido } = await supabaseClient.from('fjm_partidos').upsert({
     id: fecha,
     fecha: fecha,
     convocatoria_texto: textoConv || (partidoExistente ? partidoExistente.convocatoria.texto : ''),
@@ -1480,7 +1586,7 @@ document.getElementById('btn-guardar').addEventListener('click', async ()=>{
 
   // La tabla "alineaciones" tiene un trigger que invalida automáticamente
   // la versión anterior vigente del mismo partido al insertar esta.
-  const { error: errAlineacion } = await supabaseClient.from('alineaciones').insert({
+  const { error: errAlineacion } = await supabaseClient.from('fjm_alineaciones').insert({
     id: alineacionId,
     partido_id: fecha,
     version: nuevaVersion,
@@ -1493,14 +1599,14 @@ document.getElementById('btn-guardar').addEventListener('click', async ()=>{
 
   if(jugadoresPlano.length){
     await resolverIdsJugadores(jugadoresPlano);
-    const { error: errJug } = await supabaseClient.from('jugadores_alineacion').insert(
+    const { error: errJug } = await supabaseClient.from('fjm_jugadores_alineacion').insert(
       jugadoresPlano.map(j => ({alineacion_id: alineacionId, nombre: j.nombre, posicion: j.posicion, equipo: j.equipo, jugador_id: j.jugador_id || null}))
     );
     if(errJug) console.error(errJug);
   }
 
   if(cambiosPropuestos.length){
-    const { error: errCambios } = await supabaseClient.from('cambios').insert(
+    const { error: errCambios } = await supabaseClient.from('fjm_cambios').insert(
       cambiosPropuestos.map(c => ({alineacion_id: alineacionId, jugador_baja: c.jugador_baja, jugador_entra: c.jugador_entra}))
     );
     if(errCambios) console.error(errCambios);
@@ -1662,7 +1768,7 @@ function renderHistorial(){
       pintarJugadoresVersion(zonaJugadores, a, p);
 
       const btnBorrarVersion = document.createElement('button');
-      btnBorrarVersion.className = 'ghost';
+      btnBorrarVersion.className = 'ghost solo-editor';
       btnBorrarVersion.style.color = '#e08787';
       btnBorrarVersion.textContent = '🗑 Eliminar versión';
       btnBorrarVersion.addEventListener('click', ()=> eliminarVersion(p, a));
@@ -1673,7 +1779,7 @@ function renderHistorial(){
     body.appendChild(secVer);
 
     const btnBorrarDia = document.createElement('button');
-    btnBorrarDia.className = 'secondary';
+    btnBorrarDia.className = 'secondary solo-editor';
     btnBorrarDia.style.cssText = 'color:#e08787; border-color:#4a2a2a; margin-top:14px;';
     btnBorrarDia.textContent = '🗑 Eliminar este día completo';
     btnBorrarDia.addEventListener('click', ()=> eliminarDia(p));
@@ -1730,7 +1836,7 @@ function pintarResultadoYGoles(contenedor, p){
   pintarEstadisticasPartido(resumen, p);
 
   const btnEditar = document.createElement('button');
-  btnEditar.className = 'ghost';
+  btnEditar.className = 'ghost solo-editor';
   btnEditar.textContent = '✏️ Editar resultado, goles, tarjetas y minutos';
   btnEditar.addEventListener('click', ()=> entrarModoEdicionStats(contenedor, p));
   contenedor.appendChild(btnEditar);
@@ -1751,12 +1857,13 @@ function pintarIncidencias(contenedor, p){
     contenedor.appendChild(v);
   }
   const nota = document.createElement('div');
+  nota.className = 'solo-editor';
   nota.style.cssText = 'font-size:11.5px; color:var(--text-dim); margin-top:2px;';
   nota.textContent = texto ? 'Aparece también en la página del libro.' : 'Si rellenas este campo, aparecerá en la página del libro.';
   contenedor.appendChild(nota);
 
   const btnEditar = document.createElement('button');
-  btnEditar.className = 'ghost';
+  btnEditar.className = 'ghost solo-editor';
   btnEditar.textContent = texto ? '✏️ Editar incidencias' : '➕ Añadir incidencias';
   btnEditar.addEventListener('click', ()=>{
     contenedor.innerHTML = '';
@@ -1772,7 +1879,7 @@ function pintarIncidencias(contenedor, p){
       if(!supabaseListo()) return;
       btnGuardar.disabled = true; btnGuardar.textContent = 'Guardando...';
       const nuevo = textarea.value.trim();
-      const { error } = await supabaseClient.from('partidos').update({incidencias: nuevo || null}).eq('id', p.id);
+      const { error } = await supabaseClient.from('fjm_partidos').update({incidencias: nuevo || null}).eq('id', p.id);
       if(error){ console.error(error); toast('Error guardando las incidencias'); btnGuardar.disabled = false; btnGuardar.textContent = '💾 Guardar'; return; }
       await cargarDesdeSupabase();
       toast('Incidencias guardadas ✅');
@@ -1797,7 +1904,7 @@ function pintarConvocatoria(contenedor, p){
   contenedor.appendChild(convDiv);
 
   const btnEditar = document.createElement('button');
-  btnEditar.className = 'ghost';
+  btnEditar.className = 'ghost solo-editor';
   btnEditar.textContent = '✏️ Editar convocatoria';
   btnEditar.addEventListener('click', ()=>{
     contenedor.innerHTML = '';
@@ -1811,8 +1918,8 @@ function pintarConvocatoria(contenedor, p){
     btnGuardar.addEventListener('click', async ()=>{
       if(!supabaseListo()) return;
       btnGuardar.disabled = true; btnGuardar.textContent = 'Guardando...';
-      const { error } = await supabaseClient.from('partidos').update({convocatoria_texto: textarea.value.trim()}).eq('id', p.id);
-      if(error){ console.error(error); toast('Error guardando la convocatoria'); }
+      const { error } = await supabaseClient.from('fjm_partidos').update({convocatoria_texto: textarea.value.trim()}).eq('id', p.id);
+      if(error){ console.error(error); toast('Error guardando la convocatoria'); btnGuardar.disabled = false; btnGuardar.textContent = '💾 Guardar'; return; }
       p.convocatoria.texto = textarea.value.trim();
       await cargarDesdeSupabase();
       toast('Convocatoria actualizada ✅');
@@ -1831,7 +1938,7 @@ function pintarConvocatoria(contenedor, p){
 
 function extraerPathStorage(url){
   if(!url) return null;
-  const marcador = '/storage/v1/object/public/alineaciones/';
+  const marcador = '/storage/v1/object/public/fjm-alineaciones/';
   const idx = url.indexOf(marcador);
   return idx === -1 ? null : url.slice(idx + marcador.length);
 }
@@ -1843,8 +1950,8 @@ async function eliminarVersion(p, a){
   // del almacenamiento si ninguna otra versión la sigue usando.
   const ruta = extraerPathStorage(a.imagen_url);
   const compartida = p.alineaciones.some(x => x.id !== a.id && x.imagen_url === a.imagen_url);
-  if(ruta && !compartida) await supabaseClient.storage.from('alineaciones').remove([ruta]);
-  const { error } = await supabaseClient.from('alineaciones').delete().eq('id', a.id);
+  if(ruta && !compartida) await supabaseClient.storage.from('fjm-alineaciones').remove([ruta]);
+  const { error } = await supabaseClient.from('fjm_alineaciones').delete().eq('id', a.id);
   if(error){ console.error(error); toast('Error eliminando la versión'); return; }
   await cargarDesdeSupabase();
   toast('Versión eliminada');
@@ -1855,8 +1962,8 @@ async function eliminarDia(p){
   if(!confirm(`¿Eliminar TODO el partido del ${p.fecha}, incluidas todas sus versiones de alineación? Esta acción no se puede deshacer.`)) return;
   if(!supabaseListo()) return;
   const rutas = [...new Set(p.alineaciones.map(a => extraerPathStorage(a.imagen_url)).filter(Boolean))];
-  if(rutas.length) await supabaseClient.storage.from('alineaciones').remove(rutas);
-  const { error } = await supabaseClient.from('partidos').delete().eq('id', p.id);
+  if(rutas.length) await supabaseClient.storage.from('fjm-alineaciones').remove(rutas);
+  const { error } = await supabaseClient.from('fjm_partidos').delete().eq('id', p.id);
   if(error){ console.error(error); toast('Error eliminando el partido'); return; }
   await cargarDesdeSupabase();
   toast('Día eliminado');
@@ -1890,7 +1997,7 @@ function pintarJugadoresVersion(contenedor, alineacion, partido){
   contenedor.appendChild(chips);
 
   const acciones = document.createElement('div');
-  acciones.className = 'version-actions';
+  acciones.className = 'version-actions solo-editor';
   if(alineacion.valida && partido){
     const btnSustitucion = document.createElement('button');
     btnSustitucion.type = 'button';
@@ -2072,7 +2179,7 @@ async function guardarSustitucion(alineacion, partido, filasValidas, rosterFinal
 
   // Reutiliza la misma imagen_url que la versión de origen. El trigger de la
   // tabla "alineaciones" invalida automáticamente la versión anterior vigente.
-  const { error: errAlineacion } = await supabaseClient.from('alineaciones').insert({
+  const { error: errAlineacion } = await supabaseClient.from('fjm_alineaciones').insert({
     id: alineacionId,
     partido_id: partido.fecha,
     version: nuevaVersion,
@@ -2084,13 +2191,13 @@ async function guardarSustitucion(alineacion, partido, filasValidas, rosterFinal
 
   if(rosterFinal.length){
     await resolverIdsJugadores(rosterFinal);
-    const { error: errJug } = await supabaseClient.from('jugadores_alineacion').insert(
+    const { error: errJug } = await supabaseClient.from('fjm_jugadores_alineacion').insert(
       rosterFinal.map(j => ({alineacion_id: alineacionId, nombre: j.nombre, posicion: j.posicion, equipo: j.equipo, jugador_id: j.jugador_id || null}))
     );
     if(errJug) console.error(errJug);
   }
 
-  const { error: errCambios } = await supabaseClient.from('cambios').insert(
+  const { error: errCambios } = await supabaseClient.from('fjm_cambios').insert(
     filasValidas.map(f => ({alineacion_id: alineacionId, jugador_baja: f.saleNombre, jugador_entra: f.entraNombre}))
   );
   if(errCambios) console.error(errCambios);
@@ -2117,7 +2224,7 @@ function pintarCambiosVersion(contenedor, alineacion, partido){
 
   if(anterior){
     const btnEditar = document.createElement('button');
-    btnEditar.className = 'ghost';
+    btnEditar.className = 'ghost solo-editor';
     btnEditar.type = 'button';
     btnEditar.textContent = '✏️ Editar sustituciones';
     btnEditar.addEventListener('click', ()=> editarCambiosVersion(contenedor, alineacion, anterior, partido));
@@ -2142,18 +2249,18 @@ function editarCambiosVersion(contenedor, alineacion, anterior, partido){
 async function guardarEdicionCambios(contenedor, alineacion, partido, filasValidas, rosterFinal){
   if(!supabaseListo()) return;
 
-  await supabaseClient.from('jugadores_alineacion').delete().eq('alineacion_id', alineacion.id);
+  await supabaseClient.from('fjm_jugadores_alineacion').delete().eq('alineacion_id', alineacion.id);
   if(rosterFinal.length){
     await resolverIdsJugadores(rosterFinal);
-    const { error: errJug } = await supabaseClient.from('jugadores_alineacion').insert(
+    const { error: errJug } = await supabaseClient.from('fjm_jugadores_alineacion').insert(
       rosterFinal.map(j => ({alineacion_id: alineacion.id, nombre: j.nombre, posicion: j.posicion, equipo: j.equipo, jugador_id: j.jugador_id || null}))
     );
     if(errJug){ console.error(errJug); toast('Error guardando la plantilla corregida'); return; }
   }
 
-  await supabaseClient.from('cambios').delete().eq('alineacion_id', alineacion.id);
+  await supabaseClient.from('fjm_cambios').delete().eq('alineacion_id', alineacion.id);
   if(filasValidas.length){
-    const { error: errCambios } = await supabaseClient.from('cambios').insert(
+    const { error: errCambios } = await supabaseClient.from('fjm_cambios').insert(
       filasValidas.map(f => ({alineacion_id: alineacion.id, jugador_baja: f.saleNombre, jugador_entra: f.entraNombre}))
     );
     if(errCambios){ console.error(errCambios); toast('Error guardando las sustituciones'); return; }
@@ -2246,9 +2353,9 @@ async function guardarJugadoresVersion(contenedor, alineacion, data, btnGuardar,
   );
   await resolverIdsJugadores(jugadoresPlano);
 
-  await supabaseClient.from('jugadores_alineacion').delete().eq('alineacion_id', alineacion.id);
+  await supabaseClient.from('fjm_jugadores_alineacion').delete().eq('alineacion_id', alineacion.id);
   if(jugadoresPlano.length){
-    const { error } = await supabaseClient.from('jugadores_alineacion').insert(
+    const { error } = await supabaseClient.from('fjm_jugadores_alineacion').insert(
       jugadoresPlano.map(j => ({alineacion_id: alineacion.id, nombre: j.nombre, posicion: j.posicion, equipo: j.equipo, jugador_id: j.jugador_id || null}))
     );
     if(error){ console.error(error); toast('Error guardando los cambios'); btnGuardar.disabled = false; btnGuardar.textContent = '💾 Guardar cambios'; return; }
@@ -2257,7 +2364,7 @@ async function guardarJugadoresVersion(contenedor, alineacion, data, btnGuardar,
   const colores = coloresDeEquipos(data);
   const cambiaColor = !!partido && ['azul','rojo'].some(eq => colores[eq] && colores[eq] !== camisetaDe(partido, eq));
   if(cambiaColor){
-    const { error } = await supabaseClient.from('partidos')
+    const { error } = await supabaseClient.from('fjm_partidos')
       .update({color_azul: colores.azul || camisetaDe(partido,'azul'), color_rojo: colores.rojo || camisetaDe(partido,'rojo')}).eq('id', partido.id);
     if(error){ console.error(error); toast('Error guardando el color de las camisetas'); btnGuardar.disabled = false; btnGuardar.textContent = '💾 Guardar cambios'; return; }
   }
@@ -2475,7 +2582,7 @@ async function guardarEstadisticasPartido(contenedor, partido, filas, marcador, 
   btnGuardar.textContent = 'Guardando...';
   const restaurarBoton = ()=>{ btnGuardar.disabled = false; btnGuardar.textContent = '💾 Guardar resultado y estadísticas'; };
 
-  const { error: errRes } = await supabaseClient.from('partidos')
+  const { error: errRes } = await supabaseClient.from('fjm_partidos')
     .update({goles_azul: marcador.azul, goles_rojo: marcador.rojo, color_azul: colores.azul, color_rojo: colores.rojo}).eq('id', partido.id);
   if(errRes){ console.error(errRes); toast('Error guardando el resultado'); restaurarBoton(); return; }
 
@@ -2496,13 +2603,13 @@ async function guardarEstadisticasPartido(contenedor, partido, filas, marcador, 
     tarjeta_roja: !!f.tarjetaRoja
   }));
 
-  const { error: errDel } = await supabaseClient.from('estadisticas_partido_jugador').delete().eq('partido_id', partido.id);
+  const { error: errDel } = await supabaseClient.from('fjm_estadisticas_partido_jugador').delete().eq('partido_id', partido.id);
   if(errDel){ console.error(errDel); toast('Error guardando las estadísticas'); restaurarBoton(); return; }
   if(nuevas.length){
-    const { error: errIns } = await supabaseClient.from('estadisticas_partido_jugador').insert(nuevas);
+    const { error: errIns } = await supabaseClient.from('fjm_estadisticas_partido_jugador').insert(nuevas);
     if(errIns){
       console.error(errIns);
-      if(previas.length) await supabaseClient.from('estadisticas_partido_jugador').insert(previas);
+      if(previas.length) await supabaseClient.from('fjm_estadisticas_partido_jugador').insert(previas);
       toast('Error guardando las estadísticas (se han conservado las anteriores)');
       restaurarBoton();
       return;
@@ -2566,7 +2673,7 @@ async function renderStatsJugadores(){
   jugadosEl.innerHTML = '<p style="color:var(--text-dim); font-size:13px;">Cargando...</p>';
   victoriasEl.innerHTML = '';
 
-  const { data, error } = await supabaseClient.from('estadisticas_jugadores').select('*');
+  const { data, error } = await supabaseClient.from('fjm_estadisticas_jugadores').select('*');
   if(error){
     console.error(error);
     jugadosEl.innerHTML = '<p style="color:var(--text-dim); font-size:13px;">Error al cargar las estadísticas.</p>';
@@ -2607,7 +2714,7 @@ async function renderStatsGolesTarjetas(){
   goleadoresEl.innerHTML = '<p style="color:var(--text-dim); font-size:13px;">Cargando...</p>';
   tarjetasEl.innerHTML = '';
 
-  const { data, error } = await supabaseClient.from('estadisticas_goles_tarjetas').select('*');
+  const { data, error } = await supabaseClient.from('fjm_estadisticas_goles_tarjetas').select('*');
   if(error){
     console.error(error);
     goleadoresEl.innerHTML = '<p style="color:var(--text-dim); font-size:13px;">Error al cargar las estadísticas.</p>';
@@ -2959,7 +3066,8 @@ document.getElementById('f-import').addEventListener('change', async (e)=>{
       const p = importados[i];
       btnImport.textContent = `Importando ${i+1}/${importados.length}...`;
 
-      await supabaseClient.from('partidos').upsert({
+      const comprobar = ({ error }) => { if(error) throw error; };
+      comprobar(await supabaseClient.from('fjm_partidos').upsert({
         id: p.fecha,
         fecha: p.fecha,
         convocatoria_texto: p.convocatoria?.texto || '',
@@ -2970,33 +3078,45 @@ document.getElementById('f-import').addEventListener('change', async (e)=>{
         color_azul: p.colores?.azul || 'azul',
         color_rojo: p.colores?.rojo || 'rojo',
         incidencias: p.incidencias || null
-      }, { onConflict: 'id' });
+      }, { onConflict: 'id' }));
 
       for(const a of (p.alineaciones || [])){
         const alineacionId = a.id || `${p.fecha}-v${a.version}`;
-        await supabaseClient.from('alineaciones').upsert({
+        comprobar(await supabaseClient.from('fjm_alineaciones').upsert({
           id: alineacionId,
           partido_id: p.fecha,
           version: a.version,
           valida: !!a.valida,
           fecha_mensaje: a.fecha_mensaje || new Date().toISOString(),
-          imagen_path: a.imagen_path || null
-        }, { onConflict: 'id' });
+          imagen_path: a.imagen_path || null,
+          ...(a.imagen_url ? {imagen_url: a.imagen_url.replace(/^https:\/\/[^/]+\/storage\/v1\/object\/public\/(fjm-)?alineaciones\//, SUPABASE_URL + '/storage/v1/object/public/fjm-alineaciones/')} : {})
+        }, { onConflict: 'id' }));
 
         // idempotente: si se reimporta el mismo fichero, no se duplican jugadores/cambios
-        await supabaseClient.from('jugadores_alineacion').delete().eq('alineacion_id', alineacionId);
+        comprobar(await supabaseClient.from('fjm_jugadores_alineacion').delete().eq('alineacion_id', alineacionId));
         if((a.jugadores || []).length){
-          await supabaseClient.from('jugadores_alineacion').insert(
+          comprobar(await supabaseClient.from('fjm_jugadores_alineacion').insert(
             a.jugadores.map(j => ({alineacion_id: alineacionId, nombre: j.nombre, posicion: j.posicion || '', equipo: j.equipo || '', jugador_id: (j.jugador_id && jugadoresCatalogo.some(c => c.id === j.jugador_id)) ? j.jugador_id : null}))
-          );
+          ));
         }
 
-        await supabaseClient.from('cambios').delete().eq('alineacion_id', alineacionId);
+        comprobar(await supabaseClient.from('fjm_cambios').delete().eq('alineacion_id', alineacionId));
         if((a.cambios_respecto_anterior || []).length){
-          await supabaseClient.from('cambios').insert(
+          comprobar(await supabaseClient.from('fjm_cambios').insert(
             a.cambios_respecto_anterior.map(c => ({alineacion_id: alineacionId, jugador_baja: c.jugador_baja, jugador_entra: c.jugador_entra}))
-          );
+          ));
         }
+      }
+
+      // Goles, tarjetas y minutos (solo si el fichero los trae)
+      if((p.estadisticas || []).length){
+        comprobar(await supabaseClient.from('fjm_estadisticas_partido_jugador').delete().eq('partido_id', p.fecha));
+        comprobar(await supabaseClient.from('fjm_estadisticas_partido_jugador').insert(p.estadisticas.map(e => ({
+          partido_id: p.fecha, jugador: e.jugador,
+          jugador_id: (e.jugador_id && jugadoresCatalogo.some(c => c.id === e.jugador_id)) ? e.jugador_id : null,
+          minutos_jugados: e.minutosJugados ?? 60, goles: e.goles || 0,
+          tarjeta_amarilla: !!e.tarjetaAmarilla, tarjeta_roja: !!e.tarjetaRoja
+        }))));
       }
     }
 
@@ -3014,8 +3134,7 @@ document.getElementById('f-import').addEventListener('change', async (e)=>{
 });
 
 /* ---------- Carga inicial ---------- */
-cargarDesdeSupabase();
-cargarJugadoresCatalogo();
+Promise.all([cargarDesdeSupabase(), cargarJugadoresCatalogo()]).then(renderHistorial);
 </script>
 </body>
 </html>

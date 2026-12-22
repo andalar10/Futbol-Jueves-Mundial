@@ -11,8 +11,22 @@ App para gestionar convocatorias y alineaciones del grupo: lee la foto de la ali
 
 ## Base de datos
 
-La app usa un proyecto de Supabase (Postgres) con estas tablas principales: `partidos`, `alineaciones`, `jugadores_alineacion`, `cambios`, `estadisticas_partido_jugador` y `jugadores` (catálogo de nicks del grupo, usado por el selector con autocomplete). Un trigger en la propia base de datos invalida automáticamente la versión anterior de una alineación cuando se guarda una nueva para el mismo partido.
+Proyecto de Supabase `andalar-projects`, compartido con otras apps. Todo lo de esta lleva el prefijo `fjm_`: `fjm_partidos`, `fjm_alineaciones`, `fjm_jugadores_alineacion`, `fjm_cambios`, `fjm_estadisticas_partido_jugador`, `fjm_jugadores`, `fjm_editores` y `fjm_uso_ia`. Las fotos están en el almacén `fjm-alineaciones`. La estructura completa está en `supabase/migrations/`.
+
+Cada fila de `fjm_alineaciones` contiene los dos equipos; una sustitución crea una versión nueva y la anterior deja de estar vigente (lo hace un trigger).
+
+## Quién puede qué
+
+Ver, cualquiera. Modificar, solo las cuentas de `fjm_editores`. Para añadir un editor, que entre una vez en la app con su cuenta y después, en el SQL Editor:
+
+`insert into public.fjm_editores select id from auth.users where email = 'su@correo';`
+
+La lectura de fotos con IA es la función `supabase/functions/fjm-extraer-alineacion` (verificación de JWT activada), con 30 lecturas al día por editor.
 
 ## Despliegue
 
-Pensada para servirse como página estática (GitHub Pages, Netlify, Vercel...). No necesita servidor propio: toda la lógica corre en el navegador y habla directamente con la API REST de Supabase.
+Vercel publica `main` como página estática. `.vercelignore` evita servir lo que no es la web.
+
+## Copia de seguridad
+
+`copia-seguridad/` va en un repositorio **privado** aparte (con su carpeta `.github`). Cada viernes guarda datos y fotos. Para recuperar, pega `restaurar.sql` en el SQL Editor (sustituye los datos actuales) y sube las fotos que falten a Storage.

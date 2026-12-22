@@ -1,0 +1,18 @@
+name: Copia de seguridad semanal
+on:
+  schedule:
+    - cron: '17 5 * * 5' # viernes de madrugada, después del partido
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  copia:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node copia.mjs
+      - run: |
+          git config user.name "copia-automatica"
+          git config user.email "copia@users.noreply.github.com"
+          git add datos fotos restaurar.sql
+          git diff --cached --quiet || { git commit -m "Copia $(date +%F)" && git push; }

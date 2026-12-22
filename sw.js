@@ -3,10 +3,12 @@
 // de Supabase (otro origen), así que NO se cachean aquí: solo el "cascarón" de la app.
 // Estrategia: HTML en red primero (así nunca se queda una versión vieja si hay conexión)
 // y, si no hay red, la última copia guardada. Iconos y manifest: caché primero.
-const CACHE = 'fjm-shell-v1';
+const CACHE = 'fjm-shell-v3';
 const SHELL = [
   './',
   'index.html',
+  'vendor/supabase-2.121.0.js',
+  'vendor/jspdf-4.2.1.umd.min.js',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',

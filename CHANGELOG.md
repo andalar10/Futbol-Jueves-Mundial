@@ -5,6 +5,35 @@ Cada entrada describe qué puede hacer ahora el usuario que no podía antes.
 
 ## [Sin publicar]
 
+### Cambiado (2026-12-22): mismo sistema que el resto de apps
+- La app usa la base de datos común `andalar-projects` (tablas `fjm_`) y la misma
+  cuenta que Compra, LALIGA o Alevín D. Alojada en Vercel (`vercel.json`).
+- **Entrar con Google**, además de correo y contraseña.
+- Al importar un JSON exportado de la web antigua, los enlaces de las fotos se
+  pasan solos al almacén nuevo.
+
+### Seguridad (2026-12-22)
+- **Ver es libre, modificar solo con sesión de editor.** Botón "🔒 Editar" en la
+  cabecera. Quien no entra ve historial, jugadores,
+  estadísticas y libro, pero no los botones de cambiar o borrar. La prohibición
+  real está en la base de datos (`supabase/migrations/`), no en los botones.
+- **La lectura de fotos con IA** exige ser editor, solo acepta fotos de nuestro
+  almacén y tiene un tope de 30 al día por editor. Los errores ya no enseñan
+  detalles internos (`supabase/functions/fjm-extraer-alineacion/`).
+- **Librerías actualizadas y servidas desde la propia web** (`vendor/`): jsPDF
+  2.5.1 → 4.2.1 (tenía fallos conocidos) y supabase-js fijada en 2.121.0.
+- La página solo puede cargar y enviar cosas a una lista cerrada de sitios (CSP).
+- **Copia de seguridad semanal** con fotos y fichero de restauración
+  (`copia-seguridad/`, para un repositorio privado aparte).
+
+### Cambiado (2026-12-22)
+- La app se abre en el Historial en lugar de en "Nuevo".
+
+### Corregido (2026-12-22)
+- Importar un JSON ahora recupera también la foto, los goles, las tarjetas y los
+  minutos (antes se perdían), y avisa si algo falla en vez de decir que fue bien.
+- Si fallaba el guardado de la convocatoria, la app decía que se había guardado.
+
 ### Añadido (2026-12-22)
 - **Camisetas de otros colores** (p. ej. un Barça–Madrid, blaugrana contra
   blanco): cada partido guarda con qué color jugó cada equipo
@@ -166,7 +195,7 @@ deben aparecer, cada una definida una sola vez):
 `eliminarDia`, `generarLibroPDF`, `pintarResultadoYGoles`, `pintarIncidencias`,
 `entrarModoEdicionStats`, `guardarEstadisticasPartido`, `calcularCuadre`,
 `renderJugadoresBBDD`, `aparicionesPorJugador`, `reasignarJugadorEnPartido`,
-`unificarJugadores`, `etiquetaDeAparicion`.
+`unificarJugadores`, `etiquetaDeAparicion`, `aplicarModo`, `comprobarEditor`.
 
 Ejemplo rápido:
 
@@ -186,3 +215,13 @@ Además de las funciones, deben seguir existiendo en la raíz del repositorio
 + `favicon-32.png`), y `index.html` debe seguir enlazando el manifest y
 registrando `sw.js`. Al cambiar los ficheros que cachea el service worker,
 subir el número de `CACHE` en `sw.js` (`fjm-shell-vN`).
+
+### Comprobación de seguridad
+
+- Todo botón nuevo que modifique datos lleva la clase `solo-editor`.
+- Toda tabla nueva: lectura para todos y escritura con `public.fjm_es_editor()`,
+  siempre con prefijo `fjm_`.
+  No volver a usar políticas abiertas (`for all using (true)`).
+- Si se usa un servicio externo nuevo, añadirlo a la CSP de `index.html`.
+- Al actualizar una librería de `vendor/`, cambiar el nombre en `index.html` y en
+  `sw.js`, y subir el número de `CACHE`.
