@@ -16,6 +16,10 @@
 <meta name="apple-mobile-web-app-title" content="Fútbol Jueves">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script>
+  // El navegador avisa muy pronto de que se puede instalar: se guarda el aviso
+  // para el botón "Instalar la app" (ver prepararInstalacion)
+  var avisoInstalar = null;
+  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); avisoInstalar = e; });
   // PWA: registra el service worker (solo en https o localhost)
   if('serviceWorker' in navigator){
     window.addEventListener('load', function(){
@@ -375,6 +379,7 @@
     </div>
     <button class="secondary" id="btn-generar-libro" style="margin-bottom:14px;">📖 Generar libro (PDF)</button>
     <div id="status-libro" class="status" style="display:none;"></div>
+    <button class="secondary" id="btn-instalar" style="margin-bottom:14px;" hidden>📲 Instalar la app en este móvil</button>
     <div id="historial-list"></div>
   </section>
 
@@ -3132,6 +3137,32 @@ document.getElementById('f-import').addEventListener('change', async (e)=>{
     e.target.value = '';
   }
 });
+
+/* ---------- Instalar como app ----------
+   Los navegadores no siempre ofrecen instalar por su cuenta (iPhone nunca lo
+   hace, y tampoco al abrir el enlace desde WhatsApp): por eso hay un botón. */
+function prepararInstalacion(){
+  const btn = document.getElementById('btn-instalar');
+  const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const esMovil = esIOS || /Android/.test(navigator.userAgent);
+  const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if(instalada || !esMovil) return;
+  btn.hidden = false;
+  btn.addEventListener('click', async ()=>{
+    if(avisoInstalar){
+      const aviso = avisoInstalar;
+      avisoInstalar = null; // cada aviso solo sirve una vez
+      aviso.prompt();
+      await aviso.userChoice;
+      return;
+    }
+    alert(esIOS
+      ? 'En iPhone: abre esta página en Safari, pulsa el botón Compartir (cuadrado con flecha) y elige "Añadir a pantalla de inicio".'
+      : 'Abre esta página en Chrome (no desde WhatsApp ni otra app), pulsa el menú ⋮ de arriba a la derecha y elige "Instalar aplicación" o "Añadir a pantalla de inicio".\n\nSi ya la tienes instalada, búscala entre tus aplicaciones como "Fútbol Jueves".');
+  });
+  window.addEventListener('appinstalled', ()=>{ btn.hidden = true; toast('App instalada ✅'); });
+}
+prepararInstalacion();
 
 /* ---------- Carga inicial ---------- */
 Promise.all([cargarDesdeSupabase(), cargarJugadoresCatalogo()]).then(renderHistorial);

@@ -14,6 +14,10 @@ Cada entrada describe qué puede hacer ahora el usuario que no podía antes.
 - Al importar un JSON exportado de la web antigua, los enlaces de las fotos se
   pasan solos al almacén nuevo.
 
+### Añadido (2026-12-22)
+- **Botón "📲 Instalar la app"** en el Historial, solo en móviles y si no está ya
+  instalada. Abre la instalación del navegador o, si no la ofrece, explica cómo.
+
 ### Seguridad (2026-12-22)
 - **Ver es libre, modificar solo con sesión de editor.** Botón "🔒 Editar" en la
   cabecera. Quien no entra ve historial, jugadores,
@@ -197,7 +201,7 @@ deben aparecer, cada una definida una sola vez):
 `eliminarDia`, `generarLibroPDF`, `pintarResultadoYGoles`, `pintarIncidencias`,
 `entrarModoEdicionStats`, `guardarEstadisticasPartido`, `calcularCuadre`,
 `renderJugadoresBBDD`, `aparicionesPorJugador`, `reasignarJugadorEnPartido`,
-`unificarJugadores`, `etiquetaDeAparicion`, `aplicarModo`, `comprobarEditor`.
+`unificarJugadores`, `etiquetaDeAparicion`, `aplicarModo`, `comprobarEditor`, `prepararInstalacion`.
 
 Ejemplo rápido:
 
