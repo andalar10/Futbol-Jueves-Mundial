@@ -202,6 +202,9 @@
   .badges{display:flex; gap:6px; margin-top:8px;}
   .badge{font-size:10.5px; font-weight:700; padding:3px 8px; border-radius:20px; letter-spacing:.02em;}
   .badge.ok{background:#1d6b3a44; color:#8fd6a3;}
+  .team-head .sel-camiseta{margin-left:auto;}
+  .sel-camiseta{background:var(--surface-2); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:5px 8px; font-size:12.5px; font-family:'Inter';}
+  .camisetas-row{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0 4px; font-size:12.5px; color:var(--text-dim);}
   .badge.off{background:#2a2a2a; color:#6b7680;}
 
   .marcador-input{display:flex; align-items:center; gap:10px; margin-top:6px;}
@@ -335,11 +338,11 @@
 
       <label>Resultado (opcional, puedes rellenarlo más tarde)</label>
       <div class="marcador-input">
-        <span class="dot blue"></span>
+        <span class="dot blue" id="f-dot-azul"></span>
         <input type="number" id="f-goles-azul" min="0" placeholder="–">
         <span class="marcador-guion">–</span>
         <input type="number" id="f-goles-rojo" min="0" placeholder="–">
-        <span class="dot red"></span>
+        <span class="dot red" id="f-dot-rojo"></span>
       </div>
 
       <div id="status" class="status" style="display:none;"></div>
@@ -444,6 +447,95 @@ function supabaseListo(){
   return true;
 }
 
+/* ---------- Colores de camiseta ----------
+   En la BBDD los dos equipos se llaman SIEMPRE 'azul' y 'rojo' (son las claves
+   internas de goles_azul/goles_rojo y de las vistas de estadísticas). El color
+   con el que jugaron ese día es aparte: partidos.color_azul / color_rojo. */
+const CAMISETAS = {
+  azul:      {nombre:'azul',      css:'#3568c4', pdf:[[53,104,196]],  emoji:'🔵'},
+  rojo:      {nombre:'rojo',      css:'#c23b3b', pdf:[[194,59,59]],   emoji:'🔴'},
+  blanco:    {nombre:'blanco',    css:'#ffffff', pdf:[[255,255,255]], emoji:'⚪'},
+  blaugrana: {nombre:'blaugrana', css:'linear-gradient(90deg,#1d4fa3 50%,#b3203a 50%)', pdf:[[29,79,163],[179,32,58]], emoji:'🔵🔴'},
+  amarillo:  {nombre:'amarillo',  css:'#f2cf1d', pdf:[[242,207,29]],  emoji:'🟡'},
+  verde:     {nombre:'verde',     css:'#2fae5b', pdf:[[47,174,91]],   emoji:'🟢'},
+  naranja:   {nombre:'naranja',   css:'#ee8a2a', pdf:[[238,138,42]],  emoji:'🟠'},
+  morado:    {nombre:'morado',    css:'#8a4fc7', pdf:[[138,79,199]],  emoji:'🟣'},
+  negro:     {nombre:'negro',     css:'#111111', pdf:[[17,17,17]],    emoji:'⚫'}
+};
+
+// Traduce el color que devuelve la IA ("azul/rojo", "azulgrana", "blanca"...)
+// a una clave de CAMISETAS, o null si no se reconoce.
+function reconocerCamiseta(texto){
+  const t = normalizarTexto(texto);
+  if(/blaugrana|azulgrana|barca/.test(t) || (/azul/.test(t) && /roj|grana/.test(t))) return 'blaugrana';
+  const reglas = [['blanco',/blanc/],['azul',/azul|celeste/],['rojo',/roj|grana/],['amarillo',/amarill/],
+    ['verde',/verde/],['naranja',/naranja/],['morado',/morad|violeta|lila/],['negro',/negr/]];
+  const hit = reglas.map(([k,re]) => ({k, i:t.search(re)})).filter(x => x.i >= 0).sort((a,b)=>a.i-b.i)[0];
+  return hit ? hit.k : null;
+}
+function camisetaDe(partido, equipo){
+  return (partido && partido.colores && partido.colores[equipo]) || equipo;
+}
+function puntoCamiseta(clave){
+  const c = CAMISETAS[clave];
+  if(!c) return '<span class="dot other"></span>';
+  return `<span class="dot" style="background:${c.css};${clave === 'negro' ? 'box-shadow:0 0 0 1px #ffffff88;' : ''}"></span>`;
+}
+function nombreCamiseta(clave){ return CAMISETAS[clave] ? CAMISETAS[clave].nombre : (clave || ''); }
+function crearSelectorCamiseta(valor, alCambiar){
+  const sel = document.createElement('select');
+  sel.className = 'sel-camiseta';
+  sel.title = 'Color de camiseta de este equipo';
+  sel.innerHTML = Object.entries(CAMISETAS).map(([k,c]) => `<option value="${k}" ${k === valor ? 'selected' : ''}>${c.nombre}</option>`).join('');
+  sel.addEventListener('change', ()=> alCambiar(sel.value));
+  return sel;
+}
+
+// Convierte la lectura de la IA (con el color que sea) en los dos equipos
+// internos azul/rojo + su camiseta. Respeta el reparto que ya tuviera el
+// partido, para que al releer la foto no se crucen los equipos con el marcador.
+function normalizarEquipos(data, colores){
+  let eqs = ((data && data.equipos) || []).map(e => ({camiseta: reconocerCamiseta(e.color), jugadores: e.jugadores || []}));
+  // Un portero con camiseta de otro color puede venir como "tercer equipo":
+  // se quedan los dos equipos grandes y el resto va al que tenga menos gente.
+  const grandes = [...eqs].sort((a,b)=> b.jugadores.length - a.jugadores.length).slice(0, 2);
+  const sueltos = eqs.filter(e => !grandes.includes(e));
+  eqs = eqs.filter(e => grandes.includes(e));
+  sueltos.forEach(s => {
+    const menor = [...eqs].sort((a,b)=> a.jugadores.length - b.jugadores.length)[0];
+    menor.jugadores = menor.jugadores.concat(s.jugadores);
+  });
+  while(eqs.length < 2) eqs.push({camiseta:null, jugadores:[]});
+  const prev = colores || {azul:'azul', rojo:'rojo'};
+  const cruza = (c) => (eqs[0].camiseta === c.rojo && eqs[1].camiseta !== c.rojo) || (eqs[1].camiseta === c.azul && eqs[0].camiseta !== c.azul);
+  const encaja = (c) => eqs[0].camiseta === c.azul || eqs[1].camiseta === c.rojo;
+  const base = {azul:'azul', rojo:'rojo'};
+  const girar = cruza(prev) || (!encaja(prev) && cruza(base));
+  const [eAzul, eRojo] = girar ? [eqs[1], eqs[0]] : eqs;
+  const equipos = [
+    {color:'azul', camiseta: eAzul.camiseta || prev.azul, jugadores: eAzul.jugadores},
+    {color:'rojo', camiseta: eRojo.camiseta || prev.rojo, jugadores: eRojo.jugadores}
+  ];
+  return {equipos: girar ? equipos.reverse() : equipos}; // se muestran en el orden de la foto
+}
+function coloresDeEquipos(data){
+  const c = {};
+  data.equipos.forEach(e => { if((e.color === 'azul' || e.color === 'rojo') && e.camiseta) c[e.color] = e.camiseta; });
+  return c;
+}
+function partidoDelFormulario(){
+  const fecha = document.getElementById('f-fecha').value;
+  return partidos.find(p => p.fecha === fecha) || null;
+}
+function pintarPuntosFormulario(){
+  const c = extraccionActual ? coloresDeEquipos(extraccionActual) : {};
+  ['azul','rojo'].forEach(eq => {
+    const clave = c[eq] || camisetaDe(partidoDelFormulario(), eq);
+    const el = document.getElementById('f-dot-' + eq);
+    el.outerHTML = puntoCamiseta(clave).replace('<span ', `<span id="f-dot-${eq}" `);
+  });
+}
+
 /* ---------- Estado (caché local hidratada desde Supabase) ---------- */
 let partidos = []; // se rellena al cargar la página, ver cargarDesdeSupabase()
 let extraccionActual = null; // {equipos:[{nombre,color,jugadores:[{nombre,posicion}]}]}
@@ -473,6 +565,7 @@ async function cargarDesdeSupabase(){
       golesAzul: p.goles_azul !== undefined ? p.goles_azul : null,
       golesRojo: p.goles_rojo !== undefined ? p.goles_rojo : null
     },
+    colores: {azul: p.color_azul || 'azul', rojo: p.color_rojo || 'rojo'}, // camiseta con la que jugó cada equipo
     incidencias: p.incidencias || '',
     alineaciones: (p.alineaciones || [])
       .sort((a,b)=>a.version-b.version)
@@ -895,8 +988,7 @@ function renderJugadoresBBDD(){
     misApar.forEach(({p, d})=>{
       const r = document.createElement('div');
       r.className = 'app-row';
-      const dot = d.equipo === 'azul' ? 'blue' : (d.equipo === 'rojo' ? 'red' : 'other');
-      r.innerHTML = `<span class="fecha">${fechaCorta(p.fecha)}</span><span class="dot ${dot}"></span>
+      r.innerHTML = `<span class="fecha">${fechaCorta(p.fecha)}</span>${puntoCamiseta(camisetaDe(p, d.equipo))}
         <span class="res">${escapeHtml(textoResultadoParaEquipo(p, d.equipo))}${d.goles ? ` · ⚽ ${d.goles}` : ''}${d.esBaja ? ' · baja' : ''}</span>`;
       const sel = document.createElement('select');
       sel.title = 'Jugador de la BBDD al que corresponde este partido';
@@ -1077,7 +1169,7 @@ fInput.addEventListener('change', async (e)=>{
     console.error(err);
     statusEl.innerHTML = '⚠️ No se pudo subir la imagen. Añade los jugadores a mano abajo.';
     imagenUrlPendiente = null;
-    extraccionActual = {equipos:[{color:'azul', jugadores:[]}, {color:'rojo', jugadores:[]}]};
+    extraccionActual = normalizarEquipos(null, (partidoDelFormulario() || {}).colores);
     renderRosterEditor(extraccionActual);
     actualizarBotonGuardar();
   }
@@ -1123,14 +1215,14 @@ async function extraerAlineacion(payload){
   document.getElementById('roster-editor').style.display = 'none';
 
   try{
-    const parsed = await llamarExtraccion(payload);
+    const parsed = normalizarEquipos(await llamarExtraccion(payload), (partidoDelFormulario() || {}).colores);
     extraccionActual = parsed;
     statusEl.innerHTML = '✅ Alineación leída. Revisa y corrige si hace falta.';
     renderRosterEditor(parsed);
   }catch(err){
     console.error(err);
     statusEl.innerHTML = '⚠️ No se pudo leer automáticamente. Añade los jugadores a mano abajo.';
-    extraccionActual = {equipos:[{color:'azul', jugadores:[]}, {color:'rojo', jugadores:[]}]};
+    extraccionActual = normalizarEquipos(null, (partidoDelFormulario() || {}).colores);
     renderRosterEditor(extraccionActual);
   }
   actualizarBotonGuardar();
@@ -1141,14 +1233,15 @@ function renderRosterEditor(data){
   const el = document.getElementById('roster-editor');
   el.style.display = 'block';
   el.innerHTML = '';
+  pintarPuntosFormulario();
   data.equipos.forEach((equipo, ei)=>{
     const block = document.createElement('div');
     block.className = 'team-block';
-    const dotClass = equipo.color === 'azul' ? 'blue' : (equipo.color === 'rojo' ? 'red' : 'other');
-    block.innerHTML = `<div class="team-head"><span class="dot ${dotClass}"></span><span>Equipo ${equipo.color}</span></div>
+    block.innerHTML = `<div class="team-head">${puntoCamiseta(equipo.camiseta)}<span>Equipo ${escapeHtml(nombreCamiseta(equipo.camiseta))}</span></div>
       <div class="prows" data-team="${ei}"></div>
       <button class="ghost" data-add="${ei}">+ Añadir jugador</button>`;
     el.appendChild(block);
+    block.querySelector('.team-head').appendChild(crearSelectorCamiseta(equipo.camiseta, v => { equipo.camiseta = v; renderRosterEditor(data); }));
     const rowsWrap = block.querySelector('.prows');
     equipo.jugadores.forEach((j, ji)=> rowsWrap.appendChild(crearFilaJugador(ei, ji, j)));
     block.querySelector('[data-add]').addEventListener('click', ()=>{
@@ -1280,6 +1373,7 @@ function todosLosJugadores(data){
 
 document.getElementById('f-fecha').addEventListener('change', async ()=>{
   await cargarDesdeSupabase();
+  pintarPuntosFormulario();
   chequearVersionAnterior();
 });
 
@@ -1364,6 +1458,7 @@ document.getElementById('btn-guardar').addEventListener('click', async ()=>{
   const golesAzul = valGolesAzul !== '' ? parseInt(valGolesAzul, 10) : (partidoExistente ? partidoExistente.resultado.golesAzul : null);
   const golesRojo = valGolesRojo !== '' ? parseInt(valGolesRojo, 10) : (partidoExistente ? partidoExistente.resultado.golesRojo : null);
 
+  const colores = coloresDeEquipos(extraccionActual);
   const { error: errPartido } = await supabaseClient.from('partidos').upsert({
     id: fecha,
     fecha: fecha,
@@ -1371,7 +1466,9 @@ document.getElementById('btn-guardar').addEventListener('click', async ()=>{
     convocatoria_fecha_mensaje: new Date().toISOString(),
     es_borrador: true,
     goles_azul: golesAzul,
-    goles_rojo: golesRojo
+    goles_rojo: golesRojo,
+    color_azul: colores.azul || camisetaDe(partidoExistente, 'azul'),
+    color_rojo: colores.rojo || camisetaDe(partidoExistente, 'rojo')
   }, { onConflict: 'id' });
 
   if(errPartido){ console.error(errPartido); toast('Error guardando el partido'); btnGuardar.disabled = false; btnGuardar.textContent = 'Guardar partido'; return; }
@@ -1432,6 +1529,7 @@ function resetFormulario(){
   document.getElementById('status').style.display = 'none';
   actualizarBotonGuardar();
   document.getElementById('f-fecha').valueAsDate = new Date();
+  pintarPuntosFormulario();
 }
 
 /* ---------- Historial ---------- */
@@ -1469,7 +1567,7 @@ function renderHistorial(){
             <span class="badge ${tieneResultado?'ok':'off'}">⚽ Resultado</span>
             ${tieneIncidencias ? '<span class="badge ok" style="background:#4a3a1f55; color:var(--amber);">⚠️ Incidencias</span>' : ''}
           </div>
-          ${tieneResultado ? `<div class="marcador-chip"><span class="dot blue"></span>${p.resultado.golesAzul} – ${p.resultado.golesRojo}<span class="dot red"></span></div>` : ''}
+          ${tieneResultado ? `<div class="marcador-chip">${puntoCamiseta(camisetaDe(p,'azul'))}${p.resultado.golesAzul} – ${p.resultado.golesRojo}${puntoCamiseta(camisetaDe(p,'rojo'))}</div>` : ''}
         </div>
         <span class="chev">▾</span>
       </div>
@@ -1596,8 +1694,8 @@ function calcularCuadre(datos, golesAzul, golesRojo){
     return {equipo: eq, suma: suma[eq], esperado: exp, ok};
   });
 }
-function textoCuadre(c){
-  const punto = c.equipo === 'azul' ? '🔵' : '🔴';
+function textoCuadre(c, p){
+  const punto = (CAMISETAS[camisetaDe(p, c.equipo)] || CAMISETAS[c.equipo]).emoji;
   if(c.esperado === null || c.esperado === undefined) return `${punto} ${c.suma} goles apuntados (sin marcador)`;
   if(c.ok) return `${punto} ${c.suma}/${c.esperado} ✓`;
   const dif = c.esperado - c.suma;
@@ -1611,7 +1709,7 @@ function pintarResultadoYGoles(contenedor, p){
 
   const linea = document.createElement('div');
   linea.innerHTML = tieneResultado
-    ? `<div class="marcador-chip" style="margin-top:0;"><span class="dot blue"></span>${p.resultado.golesAzul} – ${p.resultado.golesRojo}<span class="dot red"></span></div>`
+    ? `<div class="marcador-chip" style="margin-top:0;">${puntoCamiseta(camisetaDe(p,'azul'))}${p.resultado.golesAzul} – ${p.resultado.golesRojo}${puntoCamiseta(camisetaDe(p,'rojo'))}</div>`
     : `<span style="color:var(--text-dim); font-size:13px;">Sin resultado todavía</span>`;
   contenedor.appendChild(linea);
 
@@ -1621,7 +1719,7 @@ function pintarResultadoYGoles(contenedor, p){
     calcularCuadre(datos, p.resultado.golesAzul, p.resultado.golesRojo).forEach(c=>{
       const sp = document.createElement('span');
       sp.className = 'ck ' + (c.ok ? 'ok' : 'warn');
-      sp.textContent = textoCuadre(c);
+      sp.textContent = textoCuadre(c, p);
       cuadre.appendChild(sp);
     });
     contenedor.appendChild(cuadre);
@@ -2068,6 +2166,7 @@ async function guardarEdicionCambios(contenedor, alineacion, partido, filasValid
 
 function entrarModoEdicion(contenedor, alineacion, data, partido){
   contenedor.innerHTML = '';
+  data.equipos.forEach(e => { if(!e.camiseta) e.camiseta = camisetaDe(partido, e.color); });
   const editor = document.createElement('div');
   editor.className = 'roster';
   contenedor.appendChild(editor);
@@ -2093,11 +2192,13 @@ function crearEditorEquiposHistorial(data, contenedor){
   data.equipos.forEach(equipo=>{
     const block = document.createElement('div');
     block.className = 'team-block';
-    const dotClass = equipo.color === 'azul' ? 'blue' : (equipo.color === 'rojo' ? 'red' : 'other');
-    block.innerHTML = `<div class="team-head"><span class="dot ${dotClass}"></span><span>Equipo ${escapeHtml(equipo.color||'')}</span></div>
+    block.innerHTML = `<div class="team-head">${puntoCamiseta(equipo.camiseta)}<span>Equipo ${escapeHtml(nombreCamiseta(equipo.camiseta))}</span></div>
       <div class="prows"></div>
       <button class="ghost" type="button">+ Añadir jugador</button>`;
     contenedor.appendChild(block);
+    if(equipo.color === 'azul' || equipo.color === 'rojo'){
+      block.querySelector('.team-head').appendChild(crearSelectorCamiseta(equipo.camiseta, v => { equipo.camiseta = v; crearEditorEquiposHistorial(data, contenedor); }));
+    }
     const rowsWrap = block.querySelector('.prows');
     equipo.jugadores.forEach((j, ji)=>{
       const row = document.createElement('div');
@@ -2153,10 +2254,19 @@ async function guardarJugadoresVersion(contenedor, alineacion, data, btnGuardar,
     if(error){ console.error(error); toast('Error guardando los cambios'); btnGuardar.disabled = false; btnGuardar.textContent = '💾 Guardar cambios'; return; }
   }
 
+  const colores = coloresDeEquipos(data);
+  const cambiaColor = !!partido && ['azul','rojo'].some(eq => colores[eq] && colores[eq] !== camisetaDe(partido, eq));
+  if(cambiaColor){
+    const { error } = await supabaseClient.from('partidos')
+      .update({color_azul: colores.azul || camisetaDe(partido,'azul'), color_rojo: colores.rojo || camisetaDe(partido,'rojo')}).eq('id', partido.id);
+    if(error){ console.error(error); toast('Error guardando el color de las camisetas'); btnGuardar.disabled = false; btnGuardar.textContent = '💾 Guardar cambios'; return; }
+  }
+
   alineacion.jugadores = jugadoresPlano;
   await cargarDesdeSupabase();
   toast('Jugadores actualizados ✅');
-  pintarJugadoresVersion(contenedor, alineacion, partido);
+  if(cambiaColor) renderHistorial(); // el color sale también en el marcador y los goles
+  else pintarJugadoresVersion(contenedor, alineacion, partido);
 }
 
 async function reprocesarVersion(contenedor, alineacion, btnReprocesar, partido){
@@ -2168,7 +2278,7 @@ async function reprocesarVersion(contenedor, alineacion, btnReprocesar, partido)
   contenedor.appendChild(status);
 
   try{
-    const parsed = await llamarExtraccion({image_url: alineacion.imagen_url});
+    const parsed = normalizarEquipos(await llamarExtraccion({image_url: alineacion.imagen_url}), partido && partido.colores);
     toast('Nueva lectura lista, revisa antes de guardar');
     entrarModoEdicion(contenedor, alineacion, parsed, partido);
   }catch(err){
@@ -2220,6 +2330,8 @@ function entrarModoEdicionStats(contenedor, partido){
   const datos = estadisticasEfectivasPartido(partido);
   const filas = datos.map(d => ({...d})); // copia editable
   const marcador = {azul: partido.resultado.golesAzul, rojo: partido.resultado.golesRojo};
+  const colores = {azul: camisetaDe(partido,'azul'), rojo: camisetaDe(partido,'rojo')};
+  const cabeceras = {}; // equipo -> elementos que muestran su camiseta
 
   const nota = document.createElement('p');
   nota.style.cssText = 'font-size:11.5px; color:var(--text-dim); margin:0 0 10px;';
@@ -2230,12 +2342,27 @@ function entrarModoEdicionStats(contenedor, partido){
   const fila = document.createElement('div');
   fila.className = 'marcador-input';
   fila.innerHTML = `
-    <span class="dot blue"></span>
+    <span data-eq="azul" style="display:contents">${puntoCamiseta(colores.azul)}</span>
     <input type="number" min="0" value="${marcador.azul ?? ''}" placeholder="–">
     <span class="marcador-guion">–</span>
     <input type="number" min="0" value="${marcador.rojo ?? ''}" placeholder="–">
-    <span class="dot red"></span>`;
+    <span data-eq="rojo" style="display:contents">${puntoCamiseta(colores.rojo)}</span>`;
   contenedor.appendChild(fila);
+
+  // Camisetas de ese día
+  const filaCam = document.createElement('div');
+  filaCam.className = 'camisetas-row';
+  filaCam.append('Camisetas:');
+  ['azul','rojo'].forEach((eq, i)=>{
+    if(i) filaCam.append('contra');
+    filaCam.appendChild(crearSelectorCamiseta(colores[eq], v => {
+      colores[eq] = v;
+      fila.querySelector(`[data-eq="${eq}"]`).innerHTML = puntoCamiseta(v);
+      if(cabeceras[eq]) cabeceras[eq].innerHTML = cabeceraEquipo(eq);
+    }));
+  });
+  contenedor.appendChild(filaCam);
+  const cabeceraEquipo = (eq) => `${puntoCamiseta(colores[eq])}<span class="nombre">Equipo ${escapeHtml(nombreCamiseta(colores[eq]))}</span>`;
   const [inAzul, inRojo] = fila.querySelectorAll('input');
 
   const checks = {}; // equipo -> elemento de cuadre
@@ -2259,19 +2386,23 @@ function entrarModoEdicionStats(contenedor, partido){
   }
 
   const grupos = [
-    {equipo:'azul', titulo:'Equipo azul', dot:'blue'},
-    {equipo:'rojo', titulo:'Equipo rojo', dot:'red'}
+    {equipo:'azul'},
+    {equipo:'rojo'}
   ];
   const otros = filas.filter(f => f.equipo !== 'azul' && f.equipo !== 'rojo');
-  if(otros.length) grupos.push({equipo:'otro', titulo:'Sin equipo', dot:'other'});
+  if(otros.length) grupos.push({equipo:'otro'});
 
   grupos.forEach(g=>{
     const delGrupo = filas.filter(f => g.equipo === 'otro' ? (f.equipo !== 'azul' && f.equipo !== 'rojo') : f.equipo === g.equipo);
     if(!delGrupo.length) return;
     const head = document.createElement('div');
     head.className = 'stat-team-head';
-    head.innerHTML = `<span class="dot ${g.dot}"></span><span class="nombre">${g.titulo}</span>`;
+    const rotulo = document.createElement('span');
+    rotulo.style.display = 'contents';
+    rotulo.innerHTML = g.equipo === 'otro' ? '<span class="dot other"></span><span class="nombre">Sin equipo</span>' : cabeceraEquipo(g.equipo);
+    head.appendChild(rotulo);
     if(g.equipo !== 'otro'){
+      cabeceras[g.equipo] = rotulo;
       const ck = document.createElement('span');
       ck.className = 'ck';
       checks[g.equipo] = ck;
@@ -2329,7 +2460,7 @@ function entrarModoEdicionStats(contenedor, partido){
   acciones.className = 'version-actions';
   const btnGuardar = document.createElement('button');
   btnGuardar.textContent = '💾 Guardar resultado y estadísticas';
-  btnGuardar.addEventListener('click', ()=> guardarEstadisticasPartido(contenedor, partido, filas, marcador, btnGuardar));
+  btnGuardar.addEventListener('click', ()=> guardarEstadisticasPartido(contenedor, partido, filas, marcador, colores, btnGuardar));
   const btnCancelar = document.createElement('button');
   btnCancelar.textContent = '✖ Cancelar';
   btnCancelar.addEventListener('click', ()=> pintarResultadoYGoles(contenedor, partido));
@@ -2338,14 +2469,14 @@ function entrarModoEdicionStats(contenedor, partido){
   contenedor.appendChild(acciones);
 }
 
-async function guardarEstadisticasPartido(contenedor, partido, filas, marcador, btnGuardar){
+async function guardarEstadisticasPartido(contenedor, partido, filas, marcador, colores, btnGuardar){
   if(!supabaseListo()) return;
   btnGuardar.disabled = true;
   btnGuardar.textContent = 'Guardando...';
   const restaurarBoton = ()=>{ btnGuardar.disabled = false; btnGuardar.textContent = '💾 Guardar resultado y estadísticas'; };
 
   const { error: errRes } = await supabaseClient.from('partidos')
-    .update({goles_azul: marcador.azul, goles_rojo: marcador.rojo}).eq('id', partido.id);
+    .update({goles_azul: marcador.azul, goles_rojo: marcador.rojo, color_azul: colores.azul, color_rojo: colores.rojo}).eq('id', partido.id);
   if(errRes){ console.error(errRes); toast('Error guardando el resultado'); restaurarBoton(); return; }
 
   // Se reemplazan las filas del partido (la identidad es jugador_id, no el
@@ -2630,6 +2761,24 @@ function dibujarParrafoConEmoji(doc, texto, x, yInicial, anchoMax, tamanoPt, alt
   return y;
 }
 
+// Círculo con el color de camiseta: mitad y mitad si tiene dos colores, y con
+// borde gris si es blanco (si no, no se vería sobre el papel).
+function dibujarPuntoCamisetaPDF(doc, clave, x, y, r){
+  const [c1, c2] = (CAMISETAS[clave] || CAMISETAS.azul).pdf;
+  doc.setFillColor(...c1);
+  doc.circle(x, y, r, 'F');
+  if(c2){
+    const k = r * 0.5523;
+    doc.setFillColor(...c2);
+    doc.lines([[k,0, r,r-k, r,r], [0,k, k-r,r, -r,r]], x, y-r, [1,1], 'F', true);
+  }
+  if(clave === 'blanco'){
+    doc.setDrawColor(120); doc.setLineWidth(0.25);
+    doc.circle(x, y, r, 'S');
+    doc.setLineWidth(0.2);
+  }
+}
+
 async function generarLibroPDF(){
   const btn = document.getElementById('btn-generar-libro');
   const statusLibro = document.getElementById('status-libro');
@@ -2683,14 +2832,12 @@ async function generarLibroPDF(){
       y += 9;
 
       if(p.resultado.golesAzul !== null && p.resultado.golesRojo !== null){
-        doc.setFillColor(53,104,196);
-        doc.circle(margin+1.5, y-1.7, 1.8, 'F');
+        dibujarPuntoCamisetaPDF(doc, camisetaDe(p,'azul'), margin+1.5, y-1.7, 1.8);
         doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(20);
         const texto = `${p.resultado.golesAzul}  –  ${p.resultado.golesRojo}`;
         doc.text(texto, margin+6, y);
         const ancho = doc.getTextWidth(texto);
-        doc.setFillColor(194,59,59);
-        doc.circle(margin+6+ancho+3.5, y-1.7, 1.8, 'F');
+        dibujarPuntoCamisetaPDF(doc, camisetaDe(p,'rojo'), margin+6+ancho+3.5, y-1.7, 1.8);
         y += 10;
       }
 
@@ -2820,6 +2967,8 @@ document.getElementById('f-import').addEventListener('change', async (e)=>{
         es_borrador: true,
         goles_azul: p.resultado?.golesAzul ?? null,
         goles_rojo: p.resultado?.golesRojo ?? null,
+        color_azul: p.colores?.azul || 'azul',
+        color_rojo: p.colores?.rojo || 'rojo',
         incidencias: p.incidencias || null
       }, { onConflict: 'id' });
 

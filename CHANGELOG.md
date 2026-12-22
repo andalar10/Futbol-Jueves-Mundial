@@ -5,6 +5,21 @@ Cada entrada describe qué puede hacer ahora el usuario que no podía antes.
 
 ## [Sin publicar]
 
+### Añadido (2026-12-22)
+- **Camisetas de otros colores** (p. ej. un Barça–Madrid, blaugrana contra
+  blanco): cada partido guarda con qué color jugó cada equipo
+  (`partidos.color_azul` / `partidos.color_rojo`). La IA lo detecta al leer la
+  foto y se puede cambiar con un desplegable al dar de alta el partido, al
+  editar jugadores y al editar el resultado. El color sale en el marcador, el
+  cuadre de goles, la vista Jugadores, el libro (PDF) y el JSON
+  exportado/importado. Por dentro los equipos siguen siendo `azul` y `rojo`,
+  así que victorias, derrotas y goles cuentan igual en todos los partidos.
+
+### Corregido (2026-12-22)
+- Si la foto traía camisetas que no eran azules o rojas, los jugadores
+  quedaban en "Sin equipo" y el partido no sumaba victorias ni derrotas.
+- Un portero con camiseta de otro color ya no puede acabar como tercer equipo.
+
 ### Añadido (2026-12-08)
 - **La app se puede instalar como aplicación (PWA)**: desde el móvil o el
   ordenador aparece la opción de "Instalar" / "Añadir a pantalla de inicio" y
