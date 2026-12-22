@@ -5,6 +5,14 @@ Cada entrada describe qué puede hacer ahora el usuario que no podía antes.
 
 ## [Sin publicar]
 
+### Código en varios ficheros (2026-12-22)
+- La app se ve y funciona igual. El código pasa de un único `index.html` a
+  `css/app.css` y `js/*.js`, sin cambiar la lógica.
+- **Seguridad**: la CSP ya no permite scripts en línea. Aunque alguien colara un
+  `<script>` en los datos, el navegador no lo ejecutaría.
+- Sin conexión se sigue abriendo: el service worker guarda también `js/` y `css/`,
+  siempre con la versión más reciente si hay red.
+
 ### Seguridad (2026-12-22)
 - **Editar solo con Google**: desaparece la entrada con contraseña y la base de
   datos rechaza las sesiones que no vengan de Google.
@@ -240,7 +248,7 @@ Cada entrada describe qué puede hacer ahora el usuario que no podía antes.
 
 ## Funciones/rutinas clave a vigilar en cada cambio
 
-Antes de dar por cerrado un cambio en `index.html`, comprobar con `grep` que
+Antes de dar por cerrado un cambio en `js/`, comprobar con `grep` que
 estas funciones siguen existiendo y no se han eliminado sin querer (todas
 deben aparecer, cada una definida una sola vez):
 
@@ -262,7 +270,7 @@ Ejemplo rápido:
 
 ```bash
 for fn in cargarDesdeSupabase generarLibroPDF renderHistorial calcularMinutosAutomaticos; do
-  echo "$fn: $(grep -c "function $fn(" index.html)"
+  echo "$fn: $(cat js/*.js | grep -c "function $fn(")"
 done
 ```
 
@@ -274,7 +282,7 @@ función; un número mayor que `1` significa que quedó duplicada.
 Además de las funciones, deben seguir existiendo en la raíz del repositorio
 `manifest.webmanifest`, `sw.js` y `icons/` (3 iconos PNG + `apple-touch-icon.png`
 + `favicon-32.png`), y `index.html` debe seguir enlazando el manifest y
-registrando `sw.js`. Al cambiar los ficheros que cachea el service worker,
+`js/arranque.js` registrando `sw.js`. Al cambiar los ficheros que cachea el service worker,
 subir el número de `CACHE` en `sw.js` (`fjm-shell-vN`).
 
 ### Comprobación de seguridad
@@ -283,6 +291,10 @@ subir el número de `CACHE` en `sw.js` (`fjm-shell-vN`).
 - Toda tabla nueva: lectura para todos y escritura con `public.fjm_es_editor()`,
   siempre con prefijo `fjm_`.
   No volver a usar políticas abiertas (`for all using (true)`).
+- Nada de `<script>` con código dentro ni `onclick="..."` en el HTML: la CSP los
+  bloquea. El código va en `js/` y los eventos con `addEventListener`.
+- Fichero nuevo en `js/` o `css/`: enlazarlo en `index.html` (el orden importa) y
+  añadirlo a `SHELL` en `sw.js`.
 - Si se usa un servicio externo nuevo, añadirlo a la CSP de `index.html`.
 - Al actualizar una librería de `vendor/`, cambiar el nombre en `index.html` y en
   `sw.js`, y subir el número de `CACHE`.
