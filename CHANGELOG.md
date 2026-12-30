@@ -5,6 +5,15 @@ Cada entrada describe qué puede hacer ahora el usuario que no podía antes.
 
 ## [Sin publicar]
 
+### Libro en PDF (2026-12-30): sin avisos de lo que falta
+- La **contraportada** cierra solo con «¡Gloria a los jugadores!», sin contar en
+  cuántas convocatorias se dice.
+- Si no se sabe **quién marcó**, el libro no lo menciona: ni en la página del
+  partido ni en la de goleadores. Los autores conocidos salen igual que antes.
+
+**Comprobar para detectar regresiones:** en `index.html` no debe aparecer
+`sin autor apuntado` ni `Lo dicen`.
+
 ### Seguridad (2026-12-22)
 - **Editar solo con Google**: desaparece la entrada con contraseña y la base de
   datos rechaza las sesiones que no vengan de Google.
@@ -20,8 +29,7 @@ Cada entrada describe qué puede hacer ahora el usuario que no podía antes.
 ### Libro en PDF (2026-12-22): rediseño completo
 - **Portada** con las fechas de inicio y fin, el número de partidos y de goles.
 - **Índice** de resultados con la página de cada partido (se puede pulsar).
-- **Autores de los goles** en cada partido, un punto por gol, y las tarjetas. Si
-  falta algún autor por apuntar, se indica.
+- **Autores de los goles** en cada partido, un punto por gol, y las tarjetas.
 - Cada página toma el **color de la camiseta que ganó** (los dos si hubo empate) y
   se alternan tres composiciones para que no sea monótono.
 - **Páginas finales**: goleadores, récords, más partidos, más victorias, una hoja

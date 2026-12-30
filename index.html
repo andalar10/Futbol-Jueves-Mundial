@@ -3092,8 +3092,7 @@ function datosPartidoLibro(p, vigente){
     const suyos = stats.filter(s => s.equipo === eq);
     const goleadores = suyos.filter(s => s.goles > 0 || s.tarjetaAmarilla || s.tarjetaRoja)
       .sort((a,b)=> b.goles - a.goles || a.etiqueta.localeCompare(b.etiqueta));
-    const apuntados = suyos.reduce((s, g) => s + (g.goles || 0), 0);
-    return {eq, camiseta: camisetaDe(p, eq), goles, goleadores, sinAutor: hay ? Math.max(0, goles - apuntados) : 0};
+    return {eq, camiseta: camisetaDe(p, eq), goles, goleadores};
   };
   // bajas de todas las versiones, sin repetir (antes solo salían las de la última)
   const vistos = new Set();
@@ -3111,6 +3110,7 @@ function datosPartidoLibro(p, vigente){
 }
 
 // Goleadores de un equipo: un punto por gol. Devuelve la y siguiente.
+// Si faltan autores por apuntar no se dice nada: el libro no habla de lo que no se sabe.
 function pintarGoleadoresPDF(doc, F, equipo, x, y, w, e, tinta, tenue, soloMedir){
   const alto = 5.6 * e;
   equipo.goleadores.forEach(g=>{
@@ -3129,14 +3129,7 @@ function pintarGoleadoresPDF(doc, F, equipo, x, y, w, e, tinta, tenue, soloMedir
     }
     y += alto;
   });
-  if(equipo.sinAutor){
-    if(!soloMedir){
-      doc.setFont(F.texto, 'italic'); doc.setTextColor(...tenue);
-      const solo = !equipo.goleadores.length;
-      textoAjustado(doc, solo ? 'Goles sin autor apuntado' : `y ${equipo.sinAutor} sin autor apuntado`, x, y, 9.5 * e, w);
-    }
-    y += alto;
-  } else if(!equipo.goleadores.length){
+  if(!equipo.goleadores.length && equipo.goles === 0){
     if(!soloMedir){ doc.setFont(F.texto, 'italic'); doc.setTextColor(...tenue); textoAjustado(doc, 'Sin goles', x, y, 9.5 * e, w); }
     y += alto;
   }
@@ -3193,12 +3186,11 @@ function pintarColumnaPDF(doc, F, d, x, y0, w, yMax, conGoles){
       y += 12.8 * e;
     };
     const nadie = !d.azul.goleadores.length && !d.rojo.goleadores.length;
-    if(conGoles && d.hay && nadie && d.azul.sinAutor + d.rojo.sinAutor > 0){
-      seccion('GOLES');
-      y = pintarGoleadoresPDF(doc, F, {goleadores:[], sinAutor:1}, x, y, w, e, LIBRO.negro, LIBRO.gris, soloMedir) + 1.5 * e;
-    } else if(conGoles && (d.hay || d.azul.goleadores.length || d.rojo.goleadores.length)){
-      [d.azul, d.rojo].forEach(eq=>{
-        seccion(`GOLES DEL ${nombreCamiseta(eq.camiseta).toUpperCase()}`, eq.camiseta);
+    const sinAutores = nadie && d.azul.goles + d.rojo.goles > 0; // hubo goles y no se sabe de quién
+    if(conGoles && !sinAutores){
+      [d.azul, d.rojo].filter(eq => eq.goleadores.length || eq.goles === 0).forEach(eq=>{
+        const soloTarjetas = eq.goleadores.length && !eq.goleadores.some(g => g.goles > 0);
+        seccion(`${soloTarjetas ? 'TARJETAS' : 'GOLES'} DEL ${nombreCamiseta(eq.camiseta).toUpperCase()}`, eq.camiseta);
         y = pintarGoleadoresPDF(doc, F, eq, x, y, w, e, LIBRO.negro, LIBRO.gris, soloMedir) + 1.5 * e;
       });
     }
@@ -3346,14 +3338,14 @@ function paginaPartidoColumna(doc, F, d, p, n, foto, pagina){
 function resumenLibro(paginas){
   const jug = new Map();
   const de = (j) => { if(!jug.has(j.clave)) jug.set(j.clave, {nombre:j.etiqueta, partidos:0, victorias:0, goles:0, mejor:0}); return jug.get(j.clave); };
-  const r = {goles:0, sinAutor:0, porColor:{}, empates:0, conResultado:0, goleada:null, festival:null, racha:null};
+  const r = {goles:0, porColor:{}, empates:0, conResultado:0, goleada:null, festival:null, racha:null};
   // guarda el récord y todos los partidos que lo comparten
   const marca = (rec, valor, i) => !valor || (rec && valor < rec.valor) ? rec : (rec && valor === rec.valor ? {valor, en:[...rec.en, i]} : {valor, en:[i]});
   paginas.forEach(({p, d, vigente}, i)=>{
     if(d.hay){
       const {azul, rojo} = {azul:d.azul.goles, rojo:d.rojo.goles};
       const dif = Math.abs(azul - rojo), total = azul + rojo;
-      r.conResultado++; r.goles += total; r.sinAutor += d.azul.sinAutor + d.rojo.sinAutor;
+      r.conResultado++; r.goles += total;
       if(d.ganador === 'empate') r.empates++; else { const c = d[d.ganador].camiseta; r.porColor[c] = (r.porColor[c] || 0) + 1; }
       r.goleada = marca(r.goleada, dif, i);
       r.festival = marca(r.festival, total, i);
@@ -3465,10 +3457,6 @@ function paginasNumeros(doc, F, paginas, r, primera){
     doc.text(top.length > 1 ? 'goles cada uno, máximos goleadores' : 'goles, máximo goleador', xn, 90);
     rankingPDF(doc, F, 'CLASIFICACIÓN', gol, margen, 121, w, LIBRO.verde, 20, 7.5);
   }
-  if(gol.length && r.sinAutor){
-    doc.setFont(F.texto, 'italic'); doc.setFontSize(10); doc.setTextColor(...LIBRO.gris);
-    doc.text(`${r.sinAutor} de los ${r.goles} goles no tienen autor apuntado.`, margen, 284);
-  }
 
   if(!r.jugadores.length && !r.conResultado) return;
   titulo('LOS NÚMEROS');
@@ -3534,8 +3522,6 @@ function paginaContraportada(doc, F, paginas){
   if(veces >= 3){
     textoAjustado(doc, '¡GLORIA A LOS', margen, 48, 62, ancho - margen*2);
     textoAjustado(doc, 'JUGADORES!', margen, 73, 62, ancho - margen*2);
-    doc.setFont(F.texto, 'italic'); doc.setFontSize(13);
-    doc.text(`Lo dicen ${veces} de las ${paginas.length} convocatorias de este libro.`, margen, 86);
   } else {
     textoAjustado(doc, 'NOS VEMOS EL JUEVES', margen, 48, 48, ancho - margen*2);
   }
