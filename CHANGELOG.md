@@ -5,6 +5,11 @@ Cada entrada describe qué puede hacer ahora el usuario que no podía antes.
 
 ## [Sin publicar]
 
+### Copia de seguridad (2026-12-30)
+- Los datos se copian **cada noche** y las fotos **cada domingo**, cifrados y
+  comprobados, en un repositorio privado común a todas las apps. Sustituye a la
+  copia semanal que venía en `copia-seguridad/`, que se retira.
+
 ### Libro en PDF (2026-12-30): sin avisos de lo que falta
 - La **contraportada** cierra solo con «¡Gloria a los jugadores!», sin contar en
   cuántas convocatorias se dice.

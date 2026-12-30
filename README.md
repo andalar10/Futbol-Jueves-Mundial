@@ -29,4 +29,4 @@ Vercel publica `main` como página estática. `.vercelignore` evita servir lo qu
 
 ## Copia de seguridad
 
-`copia-seguridad/` va en un repositorio **privado** aparte (con su carpeta `.github`). Cada viernes guarda datos y fotos. Para recuperar, pega `restaurar.sql` en el SQL Editor (sustituye los datos actuales) y sube las fotos que falten a Storage.
+Los datos (cada noche) y las fotos (cada domingo) se copian cifrados en el repositorio privado `andalar10/copias-andalar`, junto con las demás apps. Para recuperar solo esta app, sigue el caso 1 de su `RESTAURAR.md`.
