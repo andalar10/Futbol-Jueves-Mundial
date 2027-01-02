@@ -3376,6 +3376,9 @@ function paginaPortada(doc, F, paginas, r){
   });
   doc.setFont(F.titular, 'bold'); doc.setTextColor(...LIBRO.blanco);
   [['FÚTBOL', 57], ['JUEVES', 100], ['MUNDIAL', 143]].forEach(([t, y])=> textoAjustado(doc, t, margen - 1, y, 128, ancho - margen*2));
+  // el lema del grupo, entre el título y el círculo central
+  doc.setFont(F.texto, 'italic'); doc.setTextColor(...LIBRO.ambar);
+  textoAjustado(doc, 'Los jueves son sagrados', margen, 163, 32, ancho - margen*2);
   const corta = (f) => rotuloPartido(f, {day:'numeric', month:'long', year:'numeric'});
   const [ini, fin] = [paginas[0].p.fecha, paginas[paginas.length-1].p.fecha];
   doc.setFont(F.titular, 'normal'); doc.setFontSize(19); doc.setTextColor(...LIBRO.blanco);

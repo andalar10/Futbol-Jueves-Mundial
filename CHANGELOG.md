@@ -5,6 +5,11 @@ Cada entrada describe qué puede hacer ahora el usuario que no podía antes.
 
 ## [Sin publicar]
 
+### Libro en PDF (2027-01-02): el lema en la portada
+- La **portada** lleva la frase del grupo, «Los jueves son sagrados», bajo el título.
+
+**Comprobar para detectar regresiones:** `Los jueves son sagrados` en `paginaPortada`.
+
 ### Copia de seguridad (2026-12-30)
 - Los datos se copian **cada noche** y las fotos **cada domingo**, cifrados y
   comprobados, en un repositorio privado común a todas las apps. Sustituye a la
